@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Initial Setup — M.A.D.N.E.S.S.</title>
+  <script>
+    window.MADNESS_URL_BASE = {{ url_base | tojson }};
+    window.madnessUrl = function (p) {
+      var s = String(p || '/');
+      if (s.indexOf('/') !== 0 || s.indexOf('//') === 0) return s;
+      var b = window.MADNESS_URL_BASE || '';
+      if (!b || s === b || s.indexOf(b + '/') === 0 || s.indexOf(b + '?') === 0) return s;
+      return b + s;
+    };
+    (function () {
+      var origFetch = window.fetch;
+      if (typeof origFetch !== 'function') return;
+      window.fetch = function (input, init) {
+        if (typeof input === 'string' && input.indexOf('/api/') === 0) {
+          input = window.madnessUrl(input);
+        }
+        return origFetch.call(this, input, init);
+      };
+    })();
+  </script>
+  <script defer src="{{ url_base }}/static/alpine.min.js" onerror="
+    var s = document.createElement('script');
+    s.defer = true;
+    s.src = 'https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js';
+    document.head.appendChild(s);
+  "></script>
+  <style>
+    :root {
+      --bg-base: #090d16;
+      --bg-panel: #111827;
+      --bg-panel-alt: #1e293b;
+      --bg-input: #0b0f19;
+      --border: #1f2937;
+      --border-light: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #6366f1;
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.12);
+      --cyan: #06b6d4;
+      --cyan-bg: rgba(6, 182, 212, 0.12);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.12);
+      --rose: #f43f5e;
+      --rose-bg: rgba(244, 63, 94, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [x-cloak] { display: none !important; }
+
+    body {
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(79, 70, 229, 0.12), transparent 40%),
+        radial-gradient(circle at 85% 90%, rgba(6, 182, 212, 0.08), transparent 40%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      padding: 28px 18px 56px;
+    }
+
+    .wizard-shell {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Header */
+    .wizard-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #4f46e5, #06b6d4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 20px;
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(79, 70, 229, 0.35);
+    }
+    .brand h1 { font-size: 19px; font-weight: 700; letter-spacing: 0.07em; color: #fff; }
+    .brand p { font-size: 12px; color: var(--text-muted); }
+
+    /* Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .step-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 6px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-size: 11.5px;
+      font-weight: 500;
+      text-align: center;
+    }
+    .step-pill:disabled { opacity: 0.4; cursor: not-allowed; }
+    .step-pill:not(:disabled):hover { background: rgba(30, 41, 59, 0.7); color: var(--text-main); }
+    .step-pill.active {
+      background: rgba(79, 70, 229, 0.2);
+      border-color: rgba(99, 102, 241, 0.55);
+      color: #fff;
+    }
+    .step-pill.done { color: #34d399; }
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--bg-input);
+      border: 1px solid var(--border-light);
+    }
+    .step-pill.active .step-num { background: var(--primary); border-color: var(--primary-hover); color: #fff; }
+    .step-pill.done .step-num { background: var(--emerald-bg); border-color: rgba(16, 185, 129, 0.5); color: #34d399; }
+
+    @media (max-width: 760px) {
+      .stepper { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    /* Panels & Typography */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+    .panel-header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .panel-title { font-size: 16px; font-weight: 700; color: #fff; }
+    .panel-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 3px; }
+    .panel-pad { padding: 24px; }
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    /* Badges & Banners */
+    .badge {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-weight: 500;
+      font-size: 11.5px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-panel-alt);
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--emerald-bg); border-color: rgba(16,185,129,0.4); color: #34d399; }
+    .badge-warn { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #fbbf24; }
+    .badge-info { background: rgba(79,70,229,0.16); border-color: rgba(99,102,241,0.45); color: #a5b4fc; }
+    .badge-err { background: var(--rose-bg); border-color: rgba(244,63,94,0.4); color: #fda4af; }
+
+    .banner {
+      padding: 12px 15px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      border: 1px solid var(--border-light);
+    }
+    .banner-info { background: rgba(79, 70, 229, 0.12); border-color: rgba(99, 102, 241, 0.4); color: #c7d2fe; }
+    .banner-ok { background: var(--emerald-bg); border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    .banner-warn { background: var(--amber-bg); border-color: rgba(245, 158, 11, 0.45); color: #fde68a; }
+    .banner-err { background: var(--rose-bg); border-color: rgba(244, 63, 94, 0.45); color: #fda4af; }
+
+    /* Forms & Rows */
+    .setting-row {
+      display: grid;
+      grid-template-columns: minmax(240px, 1.05fr) minmax(260px, 1.45fr);
+      gap: 18px;
+      align-items: start;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .setting-row:first-child { padding-top: 0; }
+    .setting-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .setting-name { font-size: 13.5px; font-weight: 600; color: #fff; }
+    .setting-key { font-size: 11px; color: var(--text-dim); margin-left: 6px; font-weight: 400; }
+    .setting-desc { font-size: 12px; color: var(--text-muted); margin-top: 4px; line-height: 1.5; }
+    .subsection-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 14px 0 6px;
+      border-top: 1px solid var(--border-light);
+      margin-top: 6px;
+    }
+
+    @media (max-width: 720px) {
+      .setting-row { grid-template-columns: 1fr; gap: 10px; }
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: 110px 1fr 110px; gap: 10px; }
+    @media (max-width: 620px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    label.field-label { display: block; font-size: 11.5px; color: var(--text-muted); margin-bottom: 5px; font-weight: 500; }
+    input[type="text"], input[type="number"], input[type="password"], select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-light);
+      color: var(--text-main);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, input[type="password"]:focus, select:focus {
+      border-color: var(--primary-hover);
+    }
+    input[readonly] { background: rgba(15, 23, 42, 0.6); color: var(--text-muted); cursor: default; }
+
+    .input-group { display: flex; align-items: stretch; gap: 8px; }
+    .input-group > input, .input-group > select { flex: 1; min-width: 0; }
+    .input-hint { font-size: 11.5px; color: var(--text-dim); margin-top: 5px; line-height: 1.45; }
+
+    /* Auth Mode Cards */
+    .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 640px) { .choice-grid { grid-template-columns: 1fr; } }
+    .choice-card {
+      text-align: left;
+      background: var(--bg-input);
+      border: 1px solid var(--border-light);
+      border-radius: 11px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.15s;
+      color: var(--text-main);
+    }
+    .choice-card:hover { border-color: var(--primary-hover); }
+    .choice-card.selected-primary {
+      background: rgba(79, 70, 229, 0.14);
+      border-color: var(--primary-hover);
+      box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.35);
+    }
+    .choice-card.selected-warn {
+      background: var(--amber-bg);
+      border-color: rgba(245, 158, 11, 0.65);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.3);
+    }
+    .choice-title { font-size: 14px; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .choice-desc { font-size: 12px; color: var(--text-muted); margin-top: 6px; line-height: 1.45; }
+
+    /* Status strip & Summary */
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-light);
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      padding: 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 12px;
+    }
+    .summary-item strong { display: block; color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
+
+    /* Buttons & Footer */
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      background: var(--bg-panel-alt);
+      color: var(--text-main);
+      border: 1px solid var(--border-light);
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #334155; }
+    .btn-primary { background: var(--primary); border-color: var(--primary-hover); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-emerald { background: var(--emerald-bg); border-color: rgba(16,185,129,0.5); color: #34d399; }
+    .btn-emerald:hover { background: rgba(16,185,129,0.22); }
+    .btn-amber { background: var(--amber-bg); border-color: rgba(245,158,11,0.45); color: #fcd34d; }
+    .btn-amber:hover { background: rgba(245,158,11,0.22); }
+    .btn-sm { padding: 5px 11px; font-size: 11.5px; border-radius: 7px; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .wizard-footer {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+      background: rgba(9, 13, 22, 0.5);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(255,255,255,0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .c-emerald { color: #34d399; }
+    .c-amber { color: #fbbf24; }
+    .c-rose { color: #fb7185; }
+    .c-muted { color: var(--text-muted); }
+  </style>
+</head>
+<body x-data="setupWizard()" x-init="init()">
+  <div class="wizard-shell">
+
+    <!-- Header -->
+    <div class="wizard-header">
+      <div class="brand">
+        <div class="brand-logo">M</div>
+        <div>
+          <h1>M.A.D.N.E.S.S. INITIAL SETUP</h1>
+          <p>Configure database, authentication, and core system preferences before launching the daemon</p>
+        </div>
+      </div>
+      <div class="btn-row">
+        <span class="badge" :class="dbReady ? 'badge-ok' : 'badge-warn'" x-text="dbReady ? 'Database Connected' : 'Database Not Configured'"></span>
+        <span class="badge badge-info" x-text="'Step ' + step + ' of 7'"></span>
+      </div>
+    </div>
+
+    <!-- Upgrade Notice -->
+    <div x-show="isUpgrade" x-cloak class="banner banner-info">
+      <strong>Existing installation detected:</strong> Your saved MariaDB settings have been pre-loaded below so nothing will be lost. Review each step, configure authentication, and click <strong>Finish Setup</strong> to resume the scheduler daemon.
+    </div>
+
+    <!-- Stepper -->
+    <nav class="stepper" aria-label="Setup Steps">
+      <template x-for="s in steps" :key="s.num">
+        <button type="button"
+                class="step-pill"
+                :class="{ 'active': step === s.num, 'done': step > s.num && (s.num === 1 ? dbReady : true) }"
+                :disabled="s.num > 1 && !dbReady"
+                @click="goToStep(s.num)">
+          <span class="step-num" x-text="(step > s.num && (s.num === 1 ? dbReady : true)) ? '✓' : s.num"></span>
+          <span x-text="s.label"></span>
+        </button>
+      </template>
+    </nav>
+
+    <!-- Loading Indicator -->
+    <div x-show="loadingState" class="panel panel-pad" style="text-align:center; padding:42px;">
+      <span class="spinner"></span> Loading setup state...
+    </div>
+
+    <!-- Main Step Card -->
+    <div x-show="!loadingState" x-cloak class="panel">
+
+      <!-- Global Step Error -->
+      <div x-show="stepError" x-cloak style="padding: 16px 24px 0;">
+        <div class="banner banner-err" x-text="stepError"></div>
+      </div>
+
+      <!-- ==================== STEP 1: DATABASE ==================== -->
+      <div x-show="step === 1">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">1. MariaDB Database Connection</div>
+            <div class="panel-sub">Connection credentials are saved to <span class="mono">/config/db.json</span> (mode 600). All other settings live in MariaDB.</div>
+          </div>
+          <span class="badge badge-warn" x-show="!dbReady">Required</span>
+          <span class="badge badge-ok" x-show="dbReady">Initialized</span>
+        </div>
+
+        <div class="panel-pad stack">
+          <div x-show="dbError && !dbReady" x-cloak class="banner banner-err">
+            <strong>Connection error:</strong> <span x-text="dbError"></span>
+          </div>
+
+          <!-- Existing working db.json shortcut -->
+          <div x-show="dbReady && !editDbCreds" x-cloak class="stack">
+            <div class="banner banner-ok">
+              <strong>Connected to MariaDB:</strong>
+              <span class="mono" x-text="dbForm.user + '@' + dbForm.host + ':' + dbForm.port + '/' + dbForm.database"></span>.
+              Your schema is verified and ready.
+            </div>
+            <div class="btn-row">
+              <button type="button" @click="useExistingDb()" :disabled="dbBusy" class="btn btn-primary">
+                <span x-show="dbBusy" class="spinner"></span>Verify Schema &amp; Continue →
+              </button>
+              <button type="button" @click="editDbCreds = true" :disabled="dbBusy" class="btn">Edit Database Credentials</button>
+            </div>
+          </div>
+
+          <!-- DB Credentials Form -->
+          <div x-show="!dbReady || editDbCreds" class="stack">
+            <div class="grid-2">
+              <div>
+                <label class="field-label">MariaDB Host / Container Name</label>
+                <input type="text" class="mono" x-model="dbForm.host" placeholder="mariadb" />
+                <div class="input-hint">Docker service name (e.g. <span class="mono">mariadb</span>) or IP/hostname reachable from this container.</div>
+              </div>
+              <div>
+                <label class="field-label">Port</label>
+                <input type="number" min="1" max="65535" class="mono" x-model="dbForm.port" placeholder="3306" />
+                <div class="input-hint">Standard MariaDB/MySQL port is <span class="mono">3306</span>.</div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <label class="field-label">Database Name</label>
+                <input type="text" class="mono" x-model="dbForm.database" placeholder="madness" />
+                <div class="input-hint">Letters, numbers, and underscores only. Created automatically if your user has permission.</div>
+              </div>
+              <div>
+                <label class="field-label">Database User</label>
+                <input type="text" class="mono" x-model="dbForm.user" placeholder="madness" autocomplete="off" />
+                <div class="input-hint">User with full privileges on the target database.</div>
+              </div>
+            </div>
+
+            <div>
+              <label class="field-label">Database Password</label>
+              <div class="input-group">
+                <input :type="showDbPass ? 'text' : 'password'" class="mono" x-model="dbForm.password"
+                       :placeholder="dbForm.has_password ? 'Leave blank to keep existing password from db.json' : 'Enter MariaDB password'"
+                       autocomplete="new-password" />
+                <button type="button" class="btn btn-sm" @click="showDbPass = !showDbPass" x-text="showDbPass ? 'Hide' : 'Show'"></button>
+              </div>
+            </div>
+
+            <div x-show="dbTestMsg" x-cloak class="banner" :class="dbTestOk ? 'banner-ok' : 'banner-err'" x-text="dbTestMsg"></div>
+
+            <div class="btn-row">
+              <button type="button" @click="testDb()" :disabled="dbBusy" class="btn">
+                <span x-show="dbBusy === 'test'" class="spinner"></span>Test Connection
+              </button>
+              <button type="button" @click="saveDb()" :disabled="dbBusy" class="btn btn-primary">
+                <span x-show="dbBusy === 'save'" class="spinner"></span>Save db.json &amp; Initialize Schema →
+              </button>
+              <button type="button" x-show="dbReady" @click="editDbCreds = false" :disabled="dbBusy" class="btn">Cancel Edit</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== STEP 2: AUTHENTICATION ==================== -->
+      <div x-show="step === 2">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">2. Web UI Authentication</div>
+            <div class="panel-sub">Choose whether to require a local admin login for the Web UI and API, or delegate access control to an upstream reverse proxy.</div>
+          </div>
+          <span class="badge" :class="authForm.enabled ? 'badge-ok' : 'badge-warn'" x-text="authForm.enabled ? 'Password Protected' : 'Auth Disabled'"></span>
+        </div>
+
+        <div class="panel-pad stack">
+          <div class="choice-grid">
+            <button type="button" class="choice-card"
+                    :class="{ 'selected-primary': authForm.enabled }"
+                    @click="authForm.enabled = true">
+              <div class="choice-title">
+                <span>Enable Username &amp; Password</span>
+                <span class="badge badge-ok">Recommended</span>
+              </div>
+              <div class="choice-desc">
+                Protects both the Web UI and all <span class="mono">/api/*</span> endpoints with a single local admin account, hashed passwords, and signed HTTP-only session cookies.
+              </div>
+            </button>
+
+            <button type="button" class="choice-card"
+                    :class="{ 'selected-warn': !authForm.enabled }"
+                    @click="authForm.enabled = false">
+              <div class="choice-title">
+                <span>Disable Authentication</span>
+                <span class="badge badge-warn">Reverse Proxy / LAN</span>
+              </div>
+              <div class="choice-desc">
+                Allows direct access without a login prompt. Intended for setups protected by Authelia, Authentik, Organizr, Cloudflare Access, or a strictly private LAN.
+              </div>
+            </button>
+          </div>
+
+          <!-- Warning when disabled -->
+          <div x-show="!authForm.enabled" x-cloak class="banner banner-warn">
+            <strong>Security Warning:</strong> With authentication disabled, anyone who can reach port <span class="mono">8080</span> can view settings (including Plex/Telegram tokens), delete media files from disk, and queue jobs. Only leave this disabled if access is strictly enforced by a reverse proxy or trusted private network. You can enable authentication anytime in <strong>Settings</strong>.
+          </div>
+
+          <!-- Credentials when enabled -->
+          <div x-show="authForm.enabled" x-cloak class="stack">
+            <div class="grid-2">
+              <div>
+                <label class="field-label">Admin Username</label>
+                <input type="text" x-model="authForm.username" placeholder="admin" autocomplete="username" />
+                <div class="input-hint">2–64 characters. Single admin user for managing M.A.D.N.E.S.S.</div>
+              </div>
+              <div>
+                <label class="field-label">Password Recovery</label>
+                <div class="input-hint" style="margin-top:0; padding:9px 12px; background:var(--bg-input); border:1px solid var(--border); border-radius:8px;">
+                  Locked out later? Reset via CLI:<br />
+                  <span class="mono" style="color:var(--text-main);">controller.bash auth reset</span> or <span class="mono" style="color:var(--text-main);">auth disable</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <label class="field-label" x-text="authForm.has_password ? 'New Password (optional — leave blank to keep current)' : 'Admin Password (min 8 characters)'"></label>
+                <div class="input-group">
+                  <input :type="showAuthPass ? 'text' : 'password'" x-model="authForm.password" placeholder="At least 8 characters" autocomplete="new-password" />
+                  <button type="button" class="btn btn-sm" @click="showAuthPass = !showAuthPass" x-text="showAuthPass ? 'Hide' : 'Show'"></button>
+                </div>
+              </div>
+              <div>
+                <label class="field-label">Confirm Password</label>
+                <input :type="showAuthPass ? 'text' : 'password'" x-model="authForm.password_confirm" placeholder="Re-enter password" autocomplete="new-password" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== STEP 3: SOURCE COOKIES ==================== -->
+      <div x-show="step === 3">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">3. Source Authentication (Cookies)</div>
+            <div class="panel-sub">Optional — improves reliability and unlocks age-gated content, private playlists, and higher-quality formats.</div>
+          </div>
+          <button type="button" @click="verifyCookie()" :disabled="checkingCookie" class="btn btn-sm">
+            <span x-show="checkingCookie" class="spinner"></span>
+            <span x-text="checkingCookie ? 'Verifying...' : '↻ Verify Cookie (Live)'"></span>
+          </button>
+        </div>
+
+        <div class="panel-pad">
+          <div class="banner banner-info" style="margin-bottom:18px;">
+            <strong>How cookies work in M.A.D.N.E.S.S.:</strong> Export cookies from a signed-in browser in <em>Netscape HTTP Cookie File</em> format and place the file at <span class="mono">/config/cookie.txt</span>. Before every <span class="mono">yt-dlp</span> call, M.A.D.N.E.S.S. copies this file to <span class="mono">/media/tmp</span> so your mounted original is never overwritten. If you don't have one yet, skip this step—public channels still work without cookies.
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Cookie File Path <span class="mono setting-key">cookie_file</span></div>
+              <div class="setting-desc">
+                Container path to your Netscape <span class="mono">cookie.txt</span> file. Default is <span class="mono">/config/cookie.txt</span>.
+              </div>
+            </div>
+            <div>
+              <input type="text" class="mono" x-model="settingsForm.cookie_file" placeholder="/config/cookie.txt" />
+              <div class="input-hint">Click <strong>Verify Cookie (Live)</strong> above to check file format, token expiry, and live session validity.</div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Detected Health Status</div>
+              <div class="setting-desc">Automatically inspects session auth tokens (<span class="mono">SID</span>, <span class="mono">__Secure-1PSID</span>, etc.) and expiration timestamps.</div>
+            </div>
+            <div>
+              <div class="status-strip">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+                  <span class="badge" :class="cookieBadgeClass(cookieInfo?.status)" x-text="cookieInfo?.status || 'missing'"></span>
+                  <span style="font-size:12.5px;" x-text="cookieInfo?.message || 'No cookie file checked yet.'"></span>
+                </div>
+                <span x-show="cookieInfo?.live_checked" class="badge badge-info">Live Verified</span>
+              </div>
+              <div class="input-hint mono" x-show="cookieInfo?.exists" style="margin-top:8px; display:flex; flex-wrap:wrap; gap:14px;">
+                <span>Expiration: <strong x-text="cookieInfo?.earliest_expiry_at ? (cookieInfo.earliest_expiry_at + ' (' + cookieInfo.days_left + 'd)') : 'Session / N/A'"></strong></span>
+                <span>Auth tokens: <strong x-text="cookieInfo?.auth_count ?? 0"></strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== STEP 4: SCHEDULING & THROTTLING ==================== -->
+      <div x-show="step === 4">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">4. Scheduling, Logging &amp; Request Throttling</div>
+            <div class="panel-sub">Controls how often the background daemon checks for new uploads, updates yt-dlp, and paces upstream requests.</div>
+          </div>
+          <span class="badge">Defaults Recommended</span>
+        </div>
+
+        <div class="panel-pad">
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Output Verbosity <span class="mono setting-key">output_verbosity</span></div>
+              <div class="setting-desc">
+                Sets the detail level written to container logs and the MariaDB <span class="mono">job_logs</span> table. Level <strong>3 (Info)</strong> captures every download, rename, and sync without bloating the database. Use <strong>4</strong> or <strong>5</strong> temporarily when troubleshooting.
+              </div>
+            </div>
+            <div>
+              <select x-model="settingsForm.output_verbosity">
+                <option value="0">0 — Quiet (required messages only)</option>
+                <option value="1">1 — Error (errors only)</option>
+                <option value="2">2 — Warn (warnings &amp; errors)</option>
+                <option value="3">3 — Info (standard operational logs — recommended)</option>
+                <option value="4">4 — Verbose (detailed steps &amp; throttle pauses)</option>
+                <option value="5">5 — Debug (full diagnostic output)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Pipeline Schedule Interval <span class="mono setting-key">schedule_interval</span></div>
+              <div class="setting-desc">
+                How often (in seconds) the daemon runs the full automated pipeline (index → reindex → download → prune → Plex sync) when at least one source is enabled. Idle steps are skipped automatically. Set to <span class="mono">0</span> to run only manually.
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:290px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.schedule_interval" placeholder="900" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatSeconds(settingsForm.schedule_interval)"></span>
+              </div>
+              <div class="input-hint">Default: 900s (15m). Common choices: 900 (15m), 1800 (30m), 3600 (1h).</div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Scheduled Run Jitter <span class="mono setting-key">cron_sleep</span></div>
+              <div class="setting-desc">
+                Adds a random delay between <span class="mono">0</span> and this many seconds before each recurring scheduled cycle starts (skipped on initial boot) to spread out automated requests and reduce burst traffic. Set to <span class="mono">0</span> for strict intervals.
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:290px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.cron_sleep" placeholder="900" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatSeconds(settingsForm.cron_sleep)"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">yt-dlp Auto-Update Interval <span class="mono setting-key">ytdlp_update_interval</span></div>
+              <div class="setting-desc">
+                Upstream extractors change frequently. The daemon checks for <span class="mono">yt-dlp</span> self-updates on this interval (in addition to updating automatically on container startup). Set to <span class="mono">0</span> to disable periodic checks.
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:290px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.ytdlp_update_interval" placeholder="14400" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatSeconds(settingsForm.ytdlp_update_interval)"></span>
+              </div>
+              <div class="input-hint">Default: 14400s (4h).</div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">yt-dlp Request Throttle <span class="mono setting-key">throttle_min / throttle_max</span></div>
+              <div class="setting-desc">
+                Random sleep range (in seconds) paused between individual video/audio downloads to avoid HTTP 429 rate limits and temporary IP blocks. Set both to <span class="mono">0</span> to disable throttling completely.
+              </div>
+            </div>
+            <div>
+              <div class="grid-2" style="max-width:380px;">
+                <div>
+                  <label class="field-label">Min (seconds)</label>
+                  <input type="number" min="0" class="mono" x-model="settingsForm.throttle_min" placeholder="30" />
+                </div>
+                <div>
+                  <label class="field-label">Max (seconds)</label>
+                  <input type="number" min="0" class="mono" x-model="settingsForm.throttle_max" placeholder="120" />
+                </div>
+              </div>
+              <div class="input-hint c-rose" x-show="Number(settingsForm.throttle_min || 0) > Number(settingsForm.throttle_max || 0)">
+                Min throttle cannot be greater than Max throttle.
+              </div>
+            </div>
+          </div>
+
+          <div class="subsection-title">Video Download Defaults (MKV Tracks &amp; Subtitles)</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Default MKV Audio Tracks <span class="mono setting-key">default_video_audio_langs</span></div>
+              <div class="setting-desc">
+                Audio tracks embedded into downloaded <span class="mono">.mkv</span> videos unless overridden per source. Use <span class="mono">original</span>, <span class="mono">all</span>, or space-separated codes (e.g. <span class="mono">en fr</span>).
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:420px;">
+                <input type="text" class="mono" x-model="settingsForm.default_video_audio_langs" placeholder="original" />
+                <button type="button" @click="settingsForm.default_video_audio_langs = 'original'" class="btn btn-sm">original</button>
+                <button type="button" @click="settingsForm.default_video_audio_langs = 'all'" class="btn btn-sm">all</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Default MKV Subtitles <span class="mono setting-key">default_subtitle_languages</span></div>
+              <div class="setting-desc">
+                Creator-uploaded subtitles embedded as SRT tracks (<span class="mono">live_chat</span> excluded). Use <span class="mono">all</span>, <span class="mono">none</span>, or space-separated codes (e.g. <span class="mono">en es</span>).
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:420px;">
+                <input type="text" class="mono" x-model="settingsForm.default_subtitle_languages" placeholder="all" />
+                <button type="button" @click="settingsForm.default_subtitle_languages = 'all'" class="btn btn-sm">all</button>
+                <button type="button" @click="settingsForm.default_subtitle_languages = 'en'" class="btn btn-sm">en</button>
+                <button type="button" @click="settingsForm.default_subtitle_languages = 'none'" class="btn btn-sm">none</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Auto-Generated Subtitle Fallback <span class="mono setting-key">default_subtitle_auto_fallback</span></div>
+              <div class="setting-desc">
+                Fallback to auto-generated captions when manual subs are missing for specific requested language codes. Automatically skipped when set to <span class="mono">all</span>.
+              </div>
+            </div>
+            <div>
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
+                <input type="checkbox" x-model="settingsForm.default_subtitle_auto_fallback" />
+                <span>Fallback to auto-generated captions for missing requested languages</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== STEP 5: MAINTENANCE & LOGS ==================== -->
+      <div x-show="step === 5">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">5. Maintenance Schedule &amp; Database Retention</div>
+            <div class="panel-sub">Periodic deep verification with ffprobe, metadata/artwork refreshes, full Plex reconciliation, and automatic MariaDB log pruning.</div>
+          </div>
+          <span class="badge">Defaults Recommended</span>
+        </div>
+
+        <div class="panel-pad">
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Scheduled Maintenance Interval <span class="mono setting-key">maintenance_interval</span></div>
+              <div class="setting-desc">
+                How often (in seconds) the daemon pauses normal indexing/downloading to run a full integrity sweep: verify every file on disk with <span class="mono">ffprobe</span>, refresh metadata &amp; artwork, perform a full Plex sync, and prune expired logs. Set to <span class="mono">0</span> to run maintenance manually only.
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:290px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.maintenance_interval" placeholder="604800" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatSeconds(settingsForm.maintenance_interval)"></span>
+              </div>
+              <div class="input-hint">Default: 604800s (7d). Common: 86400 (1d), 604800 (7d), 2592000 (30d).</div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Preferred Maintenance Hour <span class="mono setting-key">maintenance_window_hour</span></div>
+              <div class="setting-desc">
+                Preferred local container hour to start scheduled maintenance once the interval elapses—useful for keeping heavy disk/Plex scans overnight. Choose <strong>Any hour</strong> to run immediately when due.
+              </div>
+            </div>
+            <div style="max-width:290px;">
+              <select x-model="settingsForm.maintenance_window_hour">
+                <option value="">Any hour (run when interval elapses)</option>
+                <template x-for="h in Array.from({length: 24}, (_, i) => i)" :key="'hr-' + h">
+                  <option :value="String(h)" :selected="String(h) === String(settingsForm.maintenance_window_hour)" x-text="formatHour(h)"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Maintenance Tasks <span class="mono setting-key">verify_fix / update_metadata</span></div>
+              <div class="setting-desc">
+                Choose whether maintenance automatically repairs disk/DB discrepancies and refreshes upstream titles, descriptions, renames, and channel artwork.
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px; font-size:12.5px;">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input type="checkbox" x-model="settingsForm.maintenance_verify_fix" />
+                <span>Auto-fix disk &amp; DB mismatches (<span class="mono">verifier.bash --fix</span>: adopts orphans, quarantines corrupt files to <span class="mono">.corrupt/</span>, renames misnamed items)</span>
+              </label>
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input type="checkbox" x-model="settingsForm.maintenance_update_metadata" />
+                <span>Refresh upstream metadata &amp; artwork for active channels, playlists, and downloaded videos (<span class="mono">updater.bash all</span>)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="subsection-title">Database Log Pruning (Runs Daily &amp; During Maintenance)</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Granular Log Retention <span class="mono setting-key">log_retention_days</span></div>
+              <div class="setting-desc">
+                Days to keep verbose per-line output in <span class="mono">job_logs</span> while keeping job summary rows intact. Prevents MariaDB from growing indefinitely. Set to <span class="mono">0</span> to keep forever.
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:290px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.log_retention_days" placeholder="14" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatDays(settingsForm.log_retention_days)"></span>
+              </div>
+              <div class="input-hint">Default: 14 days.</div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Job History Retention <span class="mono setting-key">job_retention_days</span></div>
+              <div class="setting-desc">
+                Days to keep finished job summary rows (<span class="mono">completed</span>, <span class="mono">failed</span>, <span class="mono">cancelled</span>) in <span class="mono">jobs</span>. Audit records in <span class="mono">media_history</span> are never pruned. Set to <span class="mono">0</span> to keep forever.
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:290px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.job_retention_days" placeholder="90" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatDays(settingsForm.job_retention_days)"></span>
+              </div>
+              <div class="input-hint">Default: 90 days.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== STEP 6: PLEX MEDIA SERVER ==================== -->
+      <div x-show="step === 6">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">6. Plex Media Server Integration</div>
+            <div class="panel-sub">Optional — syncs archived metadata, channel artwork, watch progress, and playlists directly into Plex. Leave the token blank to skip.</div>
+          </div>
+          <button type="button" @click="discoverPlex()" :disabled="discoveringPlex" class="btn btn-sm btn-amber">
+            <span x-show="discoveringPlex" class="spinner"></span>
+            <span x-text="discoveringPlex ? 'Connecting...' : 'Test Connection &amp; Fetch Libraries'"></span>
+          </button>
+        </div>
+
+        <div class="panel-pad">
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Server Address <span class="mono setting-key">plex_scheme / host / port</span></div>
+              <div class="setting-desc">
+                Protocol, hostname/Docker container name (or LAN IP), and port for your Plex Media Server. Self-signed HTTPS certificates are accepted automatically.
+              </div>
+            </div>
+            <div>
+              <div class="grid-3">
+                <div>
+                  <label class="field-label">Scheme</label>
+                  <select x-model="settingsForm.plex_scheme">
+                    <option value="http">http</option>
+                    <option value="https">https</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Host / IP</label>
+                  <input type="text" class="mono" x-model="settingsForm.plex_host" placeholder="plex" />
+                </div>
+                <div>
+                  <label class="field-label">Port</label>
+                  <input type="number" min="1" max="65535" class="mono" x-model="settingsForm.plex_port" placeholder="32400" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Plex Token <span class="mono setting-key">plex_token</span></div>
+              <div class="setting-desc">
+                Your <span class="mono">X-Plex-Token</span> authentication string (found in Plex Web via <em>Get Info → View XML</em>). Leave blank to run M.A.D.N.E.S.S. without Plex syncing.
+              </div>
+            </div>
+            <div>
+              <div class="input-group">
+                <input :type="showSecrets.plex_token ? 'text' : 'password'" class="mono" x-model="settingsForm.plex_token" placeholder="Paste X-Plex-Token (optional)..." autocomplete="off" />
+                <button type="button" @click="showSecrets.plex_token = !showSecrets.plex_token" class="btn btn-sm" x-text="showSecrets.plex_token ? 'Hide' : 'Show'"></button>
+              </div>
+              <div x-show="plexDiscoverMsg" x-cloak class="banner" style="margin-top:8px;" :class="plexDiscoverOk ? 'banner-ok' : 'banner-err'" x-text="plexDiscoverMsg"></div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Machine Identifier <span class="mono setting-key">plex_machine_id</span></div>
+              <div class="setting-desc">
+                Unique Plex server ID used for playlist URIs and clickable <span class="mono">app.plex.tv</span> links in Media Library. Auto-filled when you click <strong>Test Connection &amp; Fetch Libraries</strong>.
+              </div>
+            </div>
+            <div>
+              <div class="input-group">
+                <input type="text" class="mono" x-model="settingsForm.plex_machine_id" readonly placeholder="Auto-populated on connection test" />
+                <button type="button" x-show="settingsForm.plex_machine_id" @click="settingsForm.plex_machine_id = ''" class="btn btn-sm">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Video Library (TV Shows) <span class="mono setting-key">plex_video_library_id</span></div>
+              <div class="setting-desc">
+                Plex TV Show library section pointing at <span class="mono">/media/video</span>. Leave on Auto-detect if you only have one TV Show library or prefer to set it later.
+              </div>
+            </div>
+            <div>
+              <select x-model="settingsForm.plex_video_library_id">
+                <option value="">Auto-detect on next sync</option>
+                <template x-if="settingsForm.plex_video_library_id && !hasPlexLibrary(settingsForm.plex_video_library_id)">
+                  <option :value="String(settingsForm.plex_video_library_id)" selected x-text="'Saved ID: ' + settingsForm.plex_video_library_id + ' (fetch libraries to see name)'"></option>
+                </template>
+                <template x-for="lib in sortedPlexLibraries('show')" :key="'v-' + lib.key">
+                  <option :value="String(lib.key)" :selected="String(lib.key) === String(settingsForm.plex_video_library_id)" x-text="`[${lib.key}] ${lib.title} (${lib.type})`"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Audio Library (Music) <span class="mono setting-key">plex_audio_library_id</span></div>
+              <div class="setting-desc">
+                Plex Music library section pointing at <span class="mono">/media/audio</span> for extracted <span class="mono">opus</span>/<span class="mono">mp3</span> albums.
+              </div>
+            </div>
+            <div>
+              <select x-model="settingsForm.plex_audio_library_id">
+                <option value="">Auto-detect on next sync</option>
+                <template x-if="settingsForm.plex_audio_library_id && !hasPlexLibrary(settingsForm.plex_audio_library_id)">
+                  <option :value="String(settingsForm.plex_audio_library_id)" selected x-text="'Saved ID: ' + settingsForm.plex_audio_library_id + ' (fetch libraries to see name)'"></option>
+                </template>
+                <template x-for="lib in sortedPlexLibraries('artist')" :key="'a-' + lib.key">
+                  <option :value="String(lib.key)" :selected="String(lib.key) === String(settingsForm.plex_audio_library_id)" x-text="`[${lib.key}] ${lib.title} (${lib.type})`"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== STEP 7: NOTIFICATIONS & FINISH ==================== -->
+      <div x-show="step === 7">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">7. Notifications &amp; Finish Setup</div>
+            <div class="panel-sub">Optional — get Discord or Telegram alerts when new videos/audio finish downloading or when jobs/cookies fail.</div>
+          </div>
+          <span class="badge">Optional</span>
+        </div>
+
+        <div class="panel-pad stack">
+          <div>
+            <div class="subsection-title" style="border-top:none; margin-top:0; padding-top:0;">Discord Webhooks</div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-name">Video Download Webhook <span class="mono setting-key">discord_webhook_video</span></div>
+                <div class="setting-desc">Channel Webhook URL for completed video download alerts (includes thumbnail preview when available). Leave blank to disable.</div>
+              </div>
+              <div>
+                <div class="input-group">
+                  <input type="text" class="mono" x-model="settingsForm.discord_webhook_video" placeholder="https://discord.com/api/webhooks/..." />
+                  <button type="button" @click="testNotification('discord', 'video')" :disabled="testingNotif['discord_video'] || !settingsForm.discord_webhook_video" class="btn btn-sm">
+                    <span x-show="testingNotif['discord_video']" class="spinner"></span>Test
+                  </button>
+                </div>
+                <div x-show="notifResult['discord_video']" class="input-hint" :class="notifResult['discord_video']?.ok ? 'c-emerald' : 'c-rose'" x-text="notifResult['discord_video']?.text"></div>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-name">Audio Download Webhook <span class="mono setting-key">discord_webhook_audio</span></div>
+                <div class="setting-desc">Channel Webhook URL for completed audio album download alerts. Leave blank to disable.</div>
+              </div>
+              <div>
+                <div class="input-group">
+                  <input type="text" class="mono" x-model="settingsForm.discord_webhook_audio" placeholder="https://discord.com/api/webhooks/..." />
+                  <button type="button" @click="testNotification('discord', 'audio')" :disabled="testingNotif['discord_audio'] || !settingsForm.discord_webhook_audio" class="btn btn-sm">
+                    <span x-show="testingNotif['discord_audio']" class="spinner"></span>Test
+                  </button>
+                </div>
+                <div x-show="notifResult['discord_audio']" class="input-hint" :class="notifResult['discord_audio']?.ok ? 'c-emerald' : 'c-rose'" x-text="notifResult['discord_audio']?.text"></div>
+              </div>
+            </div>
+
+            <div class="subsection-title">Telegram Bot</div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-name">Bot Token <span class="mono setting-key">telegram_bot_id</span></div>
+                <div class="setting-desc">API token created via <span class="mono">@BotFather</span> (format: <span class="mono">123456789:ABCdef...</span>). Shared across all Telegram chat targets below.</div>
+              </div>
+              <div>
+                <div class="input-group">
+                  <input :type="showSecrets.telegram_bot_id ? 'text' : 'password'" class="mono" x-model="settingsForm.telegram_bot_id" placeholder="123456789:ABCdef..." autocomplete="off" />
+                  <button type="button" @click="showSecrets.telegram_bot_id = !showSecrets.telegram_bot_id" class="btn btn-sm" x-text="showSecrets.telegram_bot_id ? 'Hide' : 'Show'"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-name">Video Chat / Thread ID <span class="mono setting-key">telegram_channel_video</span></div>
+                <div class="setting-desc">Telegram Chat ID for video alerts (e.g. <span class="mono">-1001234567890</span>). Append <span class="mono">&amp;message_thread_id=123</span> to target a forum topic.</div>
+              </div>
+              <div>
+                <div class="input-group">
+                  <input type="text" class="mono" x-model="settingsForm.telegram_channel_video" placeholder="-1001234567890" />
+                  <button type="button" @click="testNotification('telegram', 'video')" :disabled="testingNotif['telegram_video'] || !settingsForm.telegram_bot_id || !settingsForm.telegram_channel_video" class="btn btn-sm">
+                    <span x-show="testingNotif['telegram_video']" class="spinner"></span>Test
+                  </button>
+                </div>
+                <div x-show="notifResult['telegram_video']" class="input-hint" :class="notifResult['telegram_video']?.ok ? 'c-emerald' : 'c-rose'" x-text="notifResult['telegram_video']?.text"></div>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-name">Audio Chat / Thread ID <span class="mono setting-key">telegram_channel_audio</span></div>
+                <div class="setting-desc">Telegram Chat ID for audio album download alerts. Leave blank to disable.</div>
+              </div>
+              <div>
+                <div class="input-group">
+                  <input type="text" class="mono" x-model="settingsForm.telegram_channel_audio" placeholder="-1001234567890" />
+                  <button type="button" @click="testNotification('telegram', 'audio')" :disabled="testingNotif['telegram_audio'] || !settingsForm.telegram_bot_id || !settingsForm.telegram_channel_audio" class="btn btn-sm">
+                    <span x-show="testingNotif['telegram_audio']" class="spinner"></span>Test
+                  </button>
+                </div>
+                <div x-show="notifResult['telegram_audio']" class="input-hint" :class="notifResult['telegram_audio']?.ok ? 'c-emerald' : 'c-rose'" x-text="notifResult['telegram_audio']?.text"></div>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-name">Error Alerts <span class="mono setting-key">telegram_error_enabled / channel</span></div>
+                <div class="setting-desc">Sends alerts to Telegram whenever a background job fails or your authentication cookie expires/is revoked.</div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
+                  <input type="checkbox" x-model="settingsForm.telegram_error_enabled" />
+                  <span>Enable Telegram error alerts</span>
+                </label>
+                <div class="input-group" :style="settingsForm.telegram_error_enabled ? '' : 'opacity:0.65;'">
+                  <input type="text" class="mono" x-model="settingsForm.telegram_error_channel" placeholder="-1001234567890" />
+                  <button type="button" @click="testNotification('telegram', 'error')" :disabled="testingNotif['telegram_error'] || !settingsForm.telegram_bot_id || !settingsForm.telegram_error_channel" class="btn btn-sm">
+                    <span x-show="testingNotif['telegram_error']" class="spinner"></span>Test
+                  </button>
+                </div>
+                <div x-show="notifResult['telegram_error']" class="input-hint" :class="notifResult['telegram_error']?.ok ? 'c-emerald' : 'c-rose'" x-text="notifResult['telegram_error']?.text"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Configuration Summary -->
+          <div>
+            <div class="subsection-title">Ready to Launch — Configuration Summary</div>
+            <div class="summary-grid" style="margin-top:8px;">
+              <div class="summary-item">
+                <strong>Database</strong>
+                <span class="mono" x-text="dbForm.host + ':' + dbForm.port + '/' + dbForm.database"></span>
+              </div>
+              <div class="summary-item">
+                <strong>Authentication</strong>
+                <span :class="authForm.enabled ? 'c-emerald' : 'c-amber'"
+                      x-text="authForm.enabled ? ('Enabled (' + (authForm.username || 'admin') + ')') : 'Disabled (Reverse Proxy / LAN)'"></span>
+              </div>
+              <div class="summary-item">
+                <strong>Source Cookie</strong>
+                <span x-text="cookieInfo?.status || 'missing'"></span>
+              </div>
+              <div class="summary-item">
+                <strong>Pipeline / Throttle</strong>
+                <span class="mono" x-text="formatSeconds(settingsForm.schedule_interval) + ' / ' + settingsForm.throttle_min + '–' + settingsForm.throttle_max + 's'"></span>
+              </div>
+              <div class="summary-item">
+                <strong>Maintenance / Logs</strong>
+                <span class="mono" x-text="formatSeconds(settingsForm.maintenance_interval) + ' / ' + formatDays(settingsForm.log_retention_days)"></span>
+              </div>
+              <div class="summary-item">
+                <strong>Plex Sync</strong>
+                <span x-text="settingsForm.plex_token ? (settingsForm.plex_scheme + '://' + settingsForm.plex_host + ':' + settingsForm.plex_port) : 'Not configured'"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wizard Footer Navigation -->
+      <div class="wizard-footer">
+        <div>
+          <button type="button" x-show="step > 1" @click="prevStep()" :disabled="finishing || Boolean(dbBusy)" class="btn">← Back</button>
+        </div>
+        <div class="btn-row">
+          <span class="c-muted" style="font-size:12px;" x-show="step >= 3 && step < 7">You can change any of these later in Settings</span>
+          <button type="button" x-show="step > 1 && step < 7" @click="nextStep()" :disabled="finishing" class="btn btn-primary">Next →</button>
+          <button type="button" x-show="step === 7" @click="completeSetup()" :disabled="finishing" class="btn btn-primary">
+            <span x-show="finishing" class="spinner"></span>
+            <span x-text="finishing ? 'Saving &amp; Launching...' : '✓ Finish Setup &amp; Launch M.A.D.N.E.S.S.'"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function setupWizard() {
+      return {
+        steps: [
+          { num: 1, label: 'Database' },
+          { num: 2, label: 'Auth' },
+          { num: 3, label: 'Cookies' },
+          { num: 4, label: 'Schedule' },
+          { num: 5, label: 'Maintenance' },
+          { num: 6, label: 'Plex' },
+          { num: 7, label: 'Alerts & Go' },
+        ],
+        step: 1,
+        loadingState: true,
+        stepError: '',
+        dbReady: false,
+        dbError: '',
+        isUpgrade: false,
+        editDbCreds: false,
+        dbBusy: false,
+        dbTestMsg: '',
+        dbTestOk: false,
+        showDbPass: false,
+        showAuthPass: false,
+        showSecrets: { plex_token: false, telegram_bot_id: false },
+        checkingCookie: false,
+        discoveringPlex: false,
+        plexDiscoverMsg: '',
+        plexDiscoverOk: false,
+        plexLibraries: [],
+        testingNotif: {},
+        notifResult: {},
+        finishing: false,
+
+        dbForm: {
+          host: 'mariadb',
+          port: '3306',
+          database: 'madness',
+          user: 'madness',
+          password: '',
+          has_password: false,
+        },
+        authForm: {
+          enabled: true,
+          username: 'admin',
+          password: '',
+          password_confirm: '',
+          has_password: false,
+        },
+        cookieInfo: null,
+        settingsForm: {
+          cookie_file: '/config/cookie.txt',
+          output_verbosity: '3',
+          schedule_interval: '900',
+          cron_sleep: '900',
+          ytdlp_update_interval: '14400',
+          throttle_min: '30',
+          throttle_max: '120',
+          default_video_audio_langs: 'original',
+          default_subtitle_languages: 'all',
+          default_subtitle_auto_fallback: false,
+          maintenance_mode: false,
+          maintenance_interval: '604800',
+          maintenance_window_hour: '3',
+          maintenance_verify_fix: true,
+          maintenance_update_metadata: true,
+          log_retention_days: '14',
+          job_retention_days: '90',
+          plex_scheme: 'https',
+          plex_host: 'plex',
+          plex_port: '32400',
+          plex_token: '',
+          plex_machine_id: '',
+          plex_video_library_id: '',
+          plex_audio_library_id: '',
+          discord_webhook_video: '',
+          discord_webhook_audio: '',
+          telegram_bot_id: '',
+          telegram_channel_video: '',
+          telegram_channel_audio: '',
+          telegram_error_enabled: false,
+          telegram_error_channel: '',
+        },
+
+        async init() {
+          this.loadingState = true;
+          try {
+            const res = await fetch('/api/setup/state');
+            const data = await res.json();
+            this.applySetupState(data);
+          } catch (err) {
+            this.stepError = 'Failed to load setup state: ' + (err.message || 'Network error');
+          } finally {
+            this.loadingState = false;
+          }
+        },
+
+        applySetupState(data) {
+          this.dbReady = Boolean(data.db_ready);
+          this.dbError = data.db_error || '';
+          this.isUpgrade = Boolean(data.is_upgrade);
+
+          if (data.db_config) {
+            this.dbForm = {
+              host: data.db_config.host || 'mariadb',
+              port: String(data.db_config.port || '3306'),
+              database: data.db_config.database || 'madness',
+              user: data.db_config.user || 'madness',
+              password: '',
+              has_password: Boolean(data.db_config.has_password),
+            };
+          }
+
+          if (data.auth) {
+            const hasCreds = Boolean(data.auth.has_password);
+            this.authForm.enabled = hasCreds ? Boolean(data.auth.enabled) : true;
+            this.authForm.username = data.auth.username || 'admin';
+            this.authForm.has_password = hasCreds;
+          }
+
+          const v = data.values || {};
+          if (Object.keys(v).length > 0) {
+            const rawWin = v.maintenance_window_hour;
+            const winHour = (rawWin !== null && rawWin !== undefined && String(rawWin).trim() !== '') ? String(rawWin).trim() : '';
+            this.settingsForm = {
+              cookie_file: v.cookie_file || '/config/cookie.txt',
+              output_verbosity: String(v.output_verbosity ?? '3'),
+              schedule_interval: String(v.schedule_interval ?? '900'),
+              cron_sleep: String(v.cron_sleep ?? '900'),
+              ytdlp_update_interval: String(v.ytdlp_update_interval ?? '14400'),
+              throttle_min: String(v.throttle_min ?? '30'),
+              throttle_max: String(v.throttle_max ?? '120'),
+              default_video_audio_langs: v.default_video_audio_langs || 'original',
+              default_subtitle_languages: v.default_subtitle_languages || 'all',
+              default_subtitle_auto_fallback: ['1', 'true', 'yes'].includes(String(v.default_subtitle_auto_fallback || '0').toLowerCase()),
+              maintenance_mode: ['1', 'true', 'yes'].includes(String(v.maintenance_mode || '0').toLowerCase()),
+              maintenance_interval: String(v.maintenance_interval ?? '604800'),
+              maintenance_window_hour: winHour,
+              maintenance_verify_fix: ['1', 'true', 'yes'].includes(String(v.maintenance_verify_fix ?? '1').toLowerCase()),
+              maintenance_update_metadata: ['1', 'true', 'yes'].includes(String(v.maintenance_update_metadata ?? '1').toLowerCase()),
+              log_retention_days: String(v.log_retention_days ?? '14'),
+              job_retention_days: String(v.job_retention_days ?? '90'),
+              plex_scheme: v.plex_scheme || 'https',
+              plex_host: v.plex_host || 'plex',
+              plex_port: String(v.plex_port ?? '32400'),
+              plex_token: v.plex_token || '',
+              plex_machine_id: v.plex_machine_id || '',
+              plex_video_library_id: v.plex_video_library_id ? String(v.plex_video_library_id) : '',
+              plex_audio_library_id: v.plex_audio_library_id ? String(v.plex_audio_library_id) : '',
+              discord_webhook_video: v.discord_webhook_video || '',
+              discord_webhook_audio: v.discord_webhook_audio || '',
+              telegram_bot_id: v.telegram_bot_id || '',
+              telegram_channel_video: v.telegram_channel_video || '',
+              telegram_channel_audio: v.telegram_channel_audio || '',
+              telegram_error_enabled: ['1', 'true', 'yes'].includes(String(v.telegram_error_enabled || '0').toLowerCase()),
+              telegram_error_channel: v.telegram_error_channel || '',
+            };
+          }
+
+          this.cookieInfo = data.cookie_info || null;
+        },
+
+        validateCurrentStep() {
+          this.stepError = '';
+          if (this.step === 1 && !this.dbReady) {
+            this.stepError = 'Connect and initialize the MariaDB database before continuing.';
+            return false;
+          }
+          if (this.step === 2 && this.authForm.enabled) {
+            const u = (this.authForm.username || '').trim();
+            if (u.length < 2 || u.length > 64) {
+              this.stepError = 'Admin username must be between 2 and 64 characters.';
+              return false;
+            }
+            if (this.authForm.password) {
+              if (this.authForm.password.length < 8) {
+                this.stepError = 'Admin password must be at least 8 characters.';
+                return false;
+              }
+              if (this.authForm.password !== this.authForm.password_confirm) {
+                this.stepError = 'Passwords do not match.';
+                return false;
+              }
+            } else if (!this.authForm.has_password) {
+              this.stepError = 'Enter an admin password (at least 8 characters), or choose Disable Authentication.';
+              return false;
+            }
+          }
+          if (this.step === 4) {
+            if (Number(this.settingsForm.throttle_min || 0) > Number(this.settingsForm.throttle_max || 0)) {
+              this.stepError = 'Min throttle cannot be greater than Max throttle.';
+              return false;
+            }
+          }
+          return true;
+        },
+
+        goToStep(n) {
+          if (n > 1 && !this.dbReady) return;
+          if (n > this.step && !this.validateCurrentStep()) return;
+          this.stepError = '';
+          this.step = n;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+
+        nextStep() {
+          if (!this.validateCurrentStep()) return;
+          if (this.step < 7) {
+            this.step += 1;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        },
+
+        prevStep() {
+          this.stepError = '';
+          if (this.step > 1) {
+            this.step -= 1;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        },
+
+        async testDb() {
+          if (this.dbBusy) return;
+          this.dbBusy = 'test';
+          this.dbTestMsg = '';
+          this.stepError = '';
+          try {
+            const res = await fetch('/api/setup/db/test', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                host: this.dbForm.host.trim(),
+                port: this.dbForm.port,
+                database: this.dbForm.database.trim(),
+                user: this.dbForm.user.trim(),
+                password: this.dbForm.password,
+                keep_existing_password: this.dbForm.has_password && !this.dbForm.password,
+              }),
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            this.dbTestOk = Boolean(res.ok && data.ok);
+            this.dbTestMsg = this.dbTestOk ? (data.message || 'Connected!') : (data.error || 'Connection failed.');
+          } catch (err) {
+            this.dbTestOk = false;
+            this.dbTestMsg = 'Network error: ' + (err.message || 'Could not reach server');
+          } finally {
+            this.dbBusy = false;
+          }
+        },
+
+        async useExistingDb() {
+          if (this.dbBusy) return;
+          this.dbBusy = 'save';
+          this.stepError = '';
+          try {
+            const res = await fetch('/api/setup/db/save', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ use_existing: true }),
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (res.ok && data.ok && data.db_ready) {
+              this.applySetupState(data);
+              this.step = 2;
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              this.stepError = data.error || 'Failed to verify existing database.';
+            }
+          } catch (err) {
+            this.stepError = 'Network error: ' + (err.message || 'Could not reach server');
+          } finally {
+            this.dbBusy = false;
+          }
+        },
+
+        async saveDb() {
+          if (this.dbBusy) return;
+          this.dbBusy = 'save';
+          this.dbTestMsg = '';
+          this.stepError = '';
+          try {
+            const res = await fetch('/api/setup/db/save', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                host: this.dbForm.host.trim(),
+                port: this.dbForm.port,
+                database: this.dbForm.database.trim(),
+                user: this.dbForm.user.trim(),
+                password: this.dbForm.password,
+                keep_existing_password: this.dbForm.has_password && !this.dbForm.password,
+              }),
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (res.ok && data.ok && data.db_ready) {
+              this.applySetupState(data);
+              this.editDbCreds = false;
+              this.step = 2;
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              this.dbTestOk = false;
+              this.dbTestMsg = data.error || 'Failed to save and initialize database.';
+            }
+          } catch (err) {
+            this.dbTestOk = false;
+            this.dbTestMsg = 'Network error: ' + (err.message || 'Could not reach server');
+          } finally {
+            this.dbBusy = false;
+          }
+        },
+
+        async verifyCookie() {
+          if (this.checkingCookie) return;
+          this.checkingCookie = true;
+          try {
+            const res = await fetch('/api/cookie/check', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ cookie_file: this.settingsForm.cookie_file }),
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (res.ok && data.ok && data.cookie_info) {
+              this.cookieInfo = data.cookie_info;
+            } else {
+              this.stepError = data.error || 'Cookie check failed.';
+            }
+          } catch (err) {
+            this.stepError = 'Cookie check failed: ' + (err.message || 'Network error');
+          } finally {
+            this.checkingCookie = false;
+          }
+        },
+
+        hasPlexLibrary(id) {
+          return this.plexLibraries.some(l => String(l.key) === String(id));
+        },
+
+        sortedPlexLibraries(preferredType) {
+          return [...this.plexLibraries].sort((a, b) => {
+            const ap = a.type === preferredType ? 0 : 1;
+            const bp = b.type === preferredType ? 0 : 1;
+            if (ap !== bp) return ap - bp;
+            return a.title.localeCompare(b.title);
+          });
+        },
+
+        async discoverPlex() {
+          if (this.discoveringPlex) return;
+          this.discoveringPlex = true;
+          this.plexDiscoverMsg = '';
+          try {
+            const res = await fetch('/api/plex/discover', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                plex_scheme: this.settingsForm.plex_scheme,
+                plex_host: this.settingsForm.plex_host,
+                plex_port: this.settingsForm.plex_port,
+                plex_token: this.settingsForm.plex_token,
+              }),
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (res.ok && data.ok) {
+              this.plexLibraries = data.libraries || [];
+              if (data.machine_id) this.settingsForm.plex_machine_id = data.machine_id;
+              if (!this.settingsForm.plex_video_library_id) {
+                const shows = this.plexLibraries.filter(l => l.type === 'show');
+                if (shows.length === 1) this.settingsForm.plex_video_library_id = String(shows[0].key);
+              }
+              if (!this.settingsForm.plex_audio_library_id) {
+                const music = this.plexLibraries.filter(l => l.type === 'artist');
+                if (music.length === 1) this.settingsForm.plex_audio_library_id = String(music[0].key);
+              }
+              this.plexDiscoverOk = true;
+              const name = data.server_name || this.settingsForm.plex_host;
+              const ver = data.version ? ` (v${data.version})` : '';
+              this.plexDiscoverMsg = `Connected to "${name}"${ver} — fetched ${this.plexLibraries.length} library section(s).`;
+            } else {
+              this.plexDiscoverOk = false;
+              this.plexDiscoverMsg = data.error || 'Failed to connect to Plex.';
+            }
+          } catch (err) {
+            this.plexDiscoverOk = false;
+            this.plexDiscoverMsg = 'Network error: ' + (err.message || 'Could not reach backend');
+          } finally {
+            this.discoveringPlex = false;
+          }
+        },
+
+        async testNotification(provider, channel) {
+          const key = `${provider}_${channel}`;
+          if (this.testingNotif[key]) return;
+          this.testingNotif = { ...this.testingNotif, [key]: true };
+          const nextRes = { ...this.notifResult };
+          delete nextRes[key];
+          this.notifResult = nextRes;
+
+          const body = { provider, channel };
+          if (provider === 'discord') {
+            body.webhook = channel === 'audio' ? this.settingsForm.discord_webhook_audio : this.settingsForm.discord_webhook_video;
+          } else {
+            body.bot_id = this.settingsForm.telegram_bot_id;
+            body.chat_id = channel === 'audio'
+              ? this.settingsForm.telegram_channel_audio
+              : (channel === 'error' ? this.settingsForm.telegram_error_channel : this.settingsForm.telegram_channel_video);
+          }
+
+          try {
+            const res = await fetch('/api/notifications/test', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            const ok = Boolean(res.ok && data.ok);
+            const text = ok ? (data.message || 'Test notification sent!') : (data.error || 'Test failed');
+            this.notifResult = { ...this.notifResult, [key]: { ok, text } };
+          } catch (err) {
+            this.notifResult = { ...this.notifResult, [key]: { ok: false, text: 'Network error: ' + (err.message || 'Could not reach backend') } };
+          } finally {
+            const nextBusy = { ...this.testingNotif };
+            delete nextBusy[key];
+            this.testingNotif = nextBusy;
+          }
+        },
+
+        async completeSetup() {
+          if (this.finishing) return;
+          this.stepError = '';
+
+          // Re-check auth & throttle before submitting
+          if (this.authForm.enabled) {
+            const u = (this.authForm.username || '').trim();
+            if (u.length < 2 || u.length > 64) {
+              this.step = 2;
+              this.stepError = 'Admin username must be between 2 and 64 characters.';
+              return;
+            }
+            if (this.authForm.password) {
+              if (this.authForm.password.length < 8) {
+                this.step = 2;
+                this.stepError = 'Admin password must be at least 8 characters.';
+                return;
+              }
+              if (this.authForm.password !== this.authForm.password_confirm) {
+                this.step = 2;
+                this.stepError = 'Passwords do not match.';
+                return;
+              }
+            } else if (!this.authForm.has_password) {
+              this.step = 2;
+              this.stepError = 'Please set an admin password (or disable authentication).';
+              return;
+            }
+          }
+          if (Number(this.settingsForm.throttle_min || 0) > Number(this.settingsForm.throttle_max || 0)) {
+            this.step = 4;
+            this.stepError = 'Min throttle cannot be greater than Max throttle.';
+            return;
+          }
+
+          this.finishing = true;
+          try {
+            const settingsPayload = {
+              ...this.settingsForm,
+              default_subtitle_auto_fallback: this.settingsForm.default_subtitle_auto_fallback ? '1' : '0',
+              maintenance_mode: this.settingsForm.maintenance_mode ? '1' : '0',
+              maintenance_verify_fix: this.settingsForm.maintenance_verify_fix ? '1' : '0',
+              maintenance_update_metadata: this.settingsForm.maintenance_update_metadata ? '1' : '0',
+              telegram_error_enabled: this.settingsForm.telegram_error_enabled ? '1' : '0',
+            };
+            const res = await fetch('/api/setup/complete', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                auth_enabled: Boolean(this.authForm.enabled),
+                auth_username: (this.authForm.username || '').trim(),
+                auth_password: this.authForm.password,
+                auth_password_confirm: this.authForm.password_confirm,
+                settings: settingsPayload,
+              }),
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (res.ok && data.ok) {
+              window.location.href = madnessUrl(data.redirect || '/');
+            } else {
+              this.stepError = data.error || 'Failed to complete setup.';
+            }
+          } catch (err) {
+            this.stepError = 'Network error: ' + (err.message || 'Could not reach server');
+          } finally {
+            this.finishing = false;
+          }
+        },
+
+        cookieBadgeClass(stat) {
+          if (stat === 'valid') return 'badge-ok';
+          if (['expired', 'revoked', 'invalid_format', 'unreadable'].includes(stat)) return 'badge-err';
+          return 'badge-warn';
+        },
+
+        formatSeconds(val) {
+          const n = parseInt(val, 10);
+          if (isNaN(n) || n < 0) return '—';
+          if (n === 0) return 'disabled';
+          if (n < 60) return `${n}s`;
+          const d = Math.floor(n / 86400);
+          const h = Math.floor((n % 86400) / 3600);
+          const m = Math.floor((n % 3600) / 60);
+          const s = n % 60;
+          const parts = [];
+          if (d) parts.push(`${d}d`);
+          if (h) parts.push(`${h}h`);
+          if (m) parts.push(`${m}m`);
+          if (s) parts.push(`${s}s`);
+          return parts.join(' ');
+        },
+
+        formatDays(val) {
+          const n = parseInt(val, 10);
+          if (isNaN(n) || n < 0) return '—';
+          if (n === 0) return 'keep forever';
+          return n === 1 ? '1 day' : `${n} days`;
+        },
+
+        formatHour(h) {
+          const pad = String(h).padStart(2, '0');
+          const period = h < 12 ? 'AM' : 'PM';
+          const h12 = h % 12 === 0 ? 12 : h % 12;
+          return `${pad}:00 (${h12}:00 ${period})`;
+        },
+      };
+    }
+  </script>
+</body>
+</html>

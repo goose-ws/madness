@@ -1,0 +1,24 @@
+# Local runtime data & secrets
+config/
+media/
+tmp/
+db.json
+cookie.txt
+*.cookie
+.env
+.env.*
+*.db
+*.sqlite
+*.sqlite3
+.indexer_unavailable_cache.tsv
+*.log
+
+# Python, editor & scratch files
+__pycache__/
+*.py[cod]
+.DS_Store
+*.swp
+*.swo
+*~
+patch*.bash
+patch*.py

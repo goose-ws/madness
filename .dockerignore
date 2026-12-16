@@ -1,0 +1,16 @@
+.git
+.github
+.gitignore
+.dockerignore
+Dockerfile
+README.md
+LICENSE
+config/
+media/
+tmp/
+**/__pycache__/
+*.pyc
+db.json
+cookie.txt
+*.log
+Madness.png

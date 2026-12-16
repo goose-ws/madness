@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — M.A.D.N.E.S.S.</title>
+  <script>
+    window.MADNESS_URL_BASE = {{ url_base | tojson }};
+    window.madnessUrl = function (p) {
+      var s = String(p || '/');
+      if (s.indexOf('/') !== 0 || s.indexOf('//') === 0) return s;
+      var b = window.MADNESS_URL_BASE || '';
+      if (!b || s === b || s.indexOf(b + '/') === 0 || s.indexOf(b + '?') === 0) return s;
+      return b + s;
+    };
+    (function () {
+      var origFetch = window.fetch;
+      if (typeof origFetch !== 'function') return;
+      window.fetch = function (input, init) {
+        if (typeof input === 'string' && input.indexOf('/api/') === 0) {
+          input = window.madnessUrl(input);
+        }
+        return origFetch.call(this, input, init);
+      };
+    })();
+  </script>
+  <script defer src="{{ url_base }}/static/alpine.min.js" onerror="
+    var s = document.createElement('script');
+    s.defer = true;
+    s.src = 'https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js';
+    document.head.appendChild(s);
+  "></script>
+  <style>
+    :root {
+      --bg-base: #090d16;
+      --bg-panel: #111827;
+      --bg-panel-alt: #1e293b;
+      --bg-input: #0b0f19;
+      --border: #1f2937;
+      --border-light: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #6366f1;
+      --rose-bg: rgba(244, 63, 94, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [x-cloak] { display: none !important; }
+
+    body {
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(79, 70, 229, 0.12), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(6, 182, 212, 0.08), transparent 45%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .login-wrap {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 50px;
+      height: 50px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #4f46e5, #06b6d4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 24px;
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(79, 70, 229, 0.35);
+    }
+    .brand h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: #fff; }
+    .brand p { font-size: 12px; color: var(--text-muted); }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 26px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+    label.field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-light);
+      color: var(--text-main);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="text"]:focus, input[type="password"]:focus {
+      border-color: var(--primary-hover);
+    }
+
+    .input-group {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .input-group > input { flex: 1; min-width: 0; }
+
+    .btn {
+      background: var(--bg-panel-alt);
+      color: var(--text-main);
+      border: 1px solid var(--border-light);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #334155; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary-hover);
+      color: #fff;
+      width: 100%;
+      padding: 11px 16px;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .alert-err {
+      background: var(--rose-bg);
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      color: #fda4af;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+    }
+
+    .remember-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .recovery-note {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-dim);
+      line-height: 1.55;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text-muted);
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 7px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body x-data="loginApp()">
+  <div class="login-wrap">
+    <div class="brand">
+      <div class="brand-logo">M</div>
+      <div>
+        <h1>M.A.D.N.E.S.S.</h1>
+        <p>Sign in to access the Control Center</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <form class="stack" @submit.prevent="submit()">
+        <div x-show="error" x-cloak class="alert-err" x-text="error"></div>
+
+        <div>
+          <label class="field-label" for="username">Username</label>
+          <input id="username" type="text" x-model="username" autocomplete="username" autofocus required placeholder="Enter admin username" />
+        </div>
+
+        <div>
+          <label class="field-label" for="password">Password</label>
+          <div class="input-group">
+            <input id="password" :type="showPassword ? 'text' : 'password'" x-model="password" autocomplete="current-password" required placeholder="Enter password" />
+            <button type="button" class="btn" @click="showPassword = !showPassword" x-text="showPassword ? 'Hide' : 'Show'"></button>
+          </div>
+        </div>
+
+        <label class="remember-row">
+          <input type="checkbox" x-model="remember" />
+          <span>Keep me signed in on this browser (30 days)</span>
+        </label>
+
+        <button type="submit" class="btn btn-primary" :disabled="loading">
+          <span x-show="loading" x-cloak class="spinner"></span>
+          <span x-text="loading ? 'Signing in...' : 'Sign In'"></span>
+        </button>
+      </form>
+    </div>
+
+    <div class="recovery-note">
+      Forgot your password? Reset it from the host CLI:<br />
+      <span class="mono">docker exec -it -u madness madness /madness/controller.bash auth reset</span>
+    </div>
+  </div>
+
+  <script>
+    function loginApp() {
+      return {
+        username: '',
+        password: '',
+        remember: true,
+        showPassword: false,
+        loading: false,
+        error: '',
+        nextUrl: {{ next_url | tojson }},
+
+        async submit() {
+          if (this.loading) return;
+          this.error = '';
+          this.loading = true;
+          try {
+            const res = await fetch('/api/auth/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                username: this.username.trim(),
+                password: this.password,
+                remember: this.remember,
+                next: this.nextUrl,
+              }),
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status} ${res.statusText}` }));
+            if (res.ok && data.ok) {
+              window.location.href = madnessUrl(data.redirect || '/');
+            } else {
+              this.error = data.error || 'Invalid username or password.';
+              this.password = '';
+            }
+          } catch (err) {
+            this.error = 'Network error: ' + (err.message || 'Could not reach server.');
+          } finally {
+            this.loading = false;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>

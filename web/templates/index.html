@@ -1,0 +1,3192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M.A.D.N.E.S.S. Control Center</title>
+  <!-- Load local Alpine.js if present, fallback to CDN -->
+  <script>
+    window.MADNESS_URL_BASE = {{ url_base | tojson }};
+    window.madnessUrl = function (p) {
+      var s = String(p || '/');
+      if (s.indexOf('/') !== 0 || s.indexOf('//') === 0) return s;
+      var b = window.MADNESS_URL_BASE || '';
+      if (!b || s === b || s.indexOf(b + '/') === 0 || s.indexOf(b + '?') === 0) return s;
+      return b + s;
+    };
+    (function () {
+      var origFetch = window.fetch;
+      if (typeof origFetch !== 'function') return;
+      window.fetch = function (input, init) {
+        if (typeof input === 'string' && input.indexOf('/api/') === 0) {
+          input = window.madnessUrl(input);
+        }
+        return origFetch.call(this, input, init);
+      };
+    })();
+  </script>
+  <script defer src="{{ url_base }}/static/alpine.min.js" onerror="
+    var s = document.createElement('script');
+    s.defer = true;
+    s.src = 'https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js';
+    document.head.appendChild(s);
+  "></script>
+  <style>
+    :root {
+      --bg-base: #090d16;
+      --bg-panel: #111827;
+      --bg-panel-alt: #1e293b;
+      --bg-input: #0b0f19;
+      --border: #1f2937;
+      --border-light: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #6366f1;
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.12);
+      --cyan: #06b6d4;
+      --cyan-bg: rgba(6, 182, 212, 0.12);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.12);
+      --rose: #f43f5e;
+      --rose-bg: rgba(244, 63, 94, 0.12);
+      --purple: #a855f7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [x-cloak] { display: none !important; }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Layout & Header */
+    .topbar {
+      background: rgba(17, 24, 39, 0.9);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(8px);
+    }
+    .container {
+      max-width: 1840px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    .topbar-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 0;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #4f46e5, #06b6d4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+    }
+    .brand h1 { font-size: 17px; font-weight: 700; letter-spacing: 0.06em; color: #fff; }
+    .brand p { font-size: 11px; color: var(--text-muted); }
+
+    /* Maintenance Banner */
+    .maint-banner {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.5px;
+    }
+
+    /* Badges */
+    .badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+    .badge {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-weight: 500;
+      border: 1px solid var(--border-light);
+      background: var(--bg-panel-alt);
+    }
+    .badge-ok { background: var(--emerald-bg); border-color: rgba(16,185,129,0.4); color: #34d399; }
+    .badge-warn { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #fbbf24; }
+    .badge-info { background: rgba(79,70,229,0.15); border-color: rgba(99,102,241,0.4); color: #a5b4fc; }
+    .badge-err { background: var(--rose-bg); border-color: rgba(244,63,94,0.4); color: #fda4af; }
+    .badge-cyan { background: var(--cyan-bg); border-color: rgba(6,182,212,0.4); color: #67e8f9; }
+    .badge-purple { background: rgba(168,85,247,0.14); border-color: rgba(168,85,247,0.4); color: #d8b4fe; }
+    .badge-meta {
+      margin-left: 5px;
+      padding: 2px 7px;
+      font-size: 10.5px;
+      background: rgba(148, 163, 184, 0.12);
+      border-color: rgba(148, 163, 184, 0.3);
+      color: #cbd5e1;
+    }
+    .badge-sb-mark { background: rgba(168,85,247,0.14); border-color: rgba(168,85,247,0.4); color: #d8b4fe; }
+    .badge-sb-remove { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #fbbf24; }
+    .badge-sb-audio { background: var(--cyan-bg); border-color: rgba(6,182,212,0.4); color: #67e8f9; }
+    .has-tip { cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
+    .pager-bar {
+      padding: 10px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    /* Tabs & Nav Actions */
+    .nav-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .nav-tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-input);
+      padding: 4px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .nav-tab {
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .nav-tab:hover { color: #fff; }
+    .nav-tab.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+    }
+
+    /* Main Content & Cards */
+    main { padding: 24px 0 48px; }
+    .stack { display: flex; flex-direction: column; gap: 20px; }
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .panel-pad { padding: 20px; }
+    .panel-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .panel-title { font-size: 15px; font-weight: 600; color: #fff; }
+    .panel-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Stat Grid */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+    }
+    .stat-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .stat-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-value { font-size: 28px; font-weight: 700; margin: 6px 0 4px; }
+    .stat-meta { font-size: 12px; color: var(--text-dim); }
+
+    /* Buttons */
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      background: var(--bg-panel-alt);
+      color: var(--text-main);
+      border: 1px solid var(--border-light);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #334155; }
+    .btn-primary { background: var(--primary); border-color: var(--primary-hover); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-amber { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #fcd34d; }
+    .btn-amber:hover { background: rgba(245,158,11,0.22); }
+    .btn-emerald { background: var(--emerald-bg); border-color: rgba(16,185,129,0.4); color: #34d399; }
+    .btn-emerald:hover { background: rgba(16,185,129,0.22); }
+    .btn-cyan { background: var(--cyan-bg); border-color: rgba(6,182,212,0.4); color: #67e8f9; }
+    .btn-cyan:hover { background: rgba(6,182,212,0.22); }
+    .btn-rose { background: var(--rose-bg); border-color: rgba(244,63,94,0.4); color: #fda4af; }
+    .btn-rose:hover { background: rgba(244,63,94,0.24); }
+    .btn-sm { padding: 4px 10px; font-size: 11px; border-radius: 6px; }
+    .btn-link { background: none; border: none; color: #818cf8; cursor: pointer; font-size: 12px; font-weight: 500; }
+    .btn-link:hover { text-decoration: underline; color: #a5b4fc; }
+    .media-link { text-decoration: none; }
+    .media-link:hover { text-decoration: underline; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(255,255,255,0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px; }
+    thead { background: rgba(9, 13, 22, 0.65); color: var(--text-muted); text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tbody tr:hover { background: rgba(30, 41, 59, 0.45); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .truncate-cell { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .text-right { text-align: right; }
+    th.th-sort { cursor: pointer; user-select: none; transition: color 0.15s; }
+    th.th-sort:hover { color: #fff; }
+    th.th-sort.active { color: #a5b4fc; }
+    .sort-arrow { display: inline-block; margin-left: 4px; font-size: 10px; opacity: 0.45; }
+    th.th-sort:hover .sort-arrow, th.th-sort.active .sort-arrow { opacity: 1; }
+
+    /* Compact Media Library Table (prevents row wrapping & horizontal clipping) */
+    .media-table th, .media-table td { padding: 7px 9px; font-size: 12px; }
+    .media-table .badge { padding: 2px 8px; font-size: 11px; }
+    .media-table .badge-meta { padding: 1px 6px; font-size: 10px; margin-left: 4px; }
+    .media-table .col-channel { max-width: 155px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .media-table .col-title { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .media-table .action-btns {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+    }
+    .media-table .action-btns .btn-sm { padding: 3px 8px; font-size: 11px; }
+    @media (min-width: 1800px) {
+      .media-table .col-title { max-width: 420px; }
+    }
+
+    /* Forms & Inputs */
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    label.field-label { display: block; font-size: 11.5px; color: var(--text-muted); margin-bottom: 5px; }
+    input[type="text"], input[type="number"], input[type="password"], select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-light);
+      color: var(--text-main);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, input[type="password"]:focus, select:focus {
+      border-color: var(--primary-hover);
+    }
+    input[readonly] {
+      background: rgba(15, 23, 42, 0.6);
+      color: var(--text-muted);
+      cursor: default;
+    }
+    input:disabled, select:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .input-group {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .input-group > input, .input-group > select { flex: 1; min-width: 0; }
+    .input-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+    .sb-section {
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+      padding: 12px 14px;
+    }
+    .sb-section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px 12px;
+      margin-bottom: 10px;
+    }
+    .sb-grid {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      gap: 10px;
+    }
+    .sb-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      margin-top: 7px;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+
+    /* Settings Rows */
+    .setting-row {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) minmax(280px, 1.8fr);
+      gap: 16px;
+      align-items: start;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .setting-row:first-child { padding-top: 0; }
+    .setting-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .setting-name { font-size: 13px; font-weight: 600; color: #fff; }
+    .setting-key { font-size: 11px; color: var(--text-dim); margin-left: 6px; font-weight: 400; }
+    .setting-desc { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.45; }
+    .subsection-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 12px 0 4px;
+      border-top: 1px solid var(--border-light);
+      margin-top: 6px;
+    }
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-light);
+    }
+    .inline-banner {
+      font-size: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+      margin-top: 8px;
+    }
+    .inline-banner.ok { background: var(--emerald-bg); border-color: rgba(16,185,129,0.4); color: #34d399; }
+    .inline-banner.err { background: var(--rose-bg); border-color: rgba(244,63,94,0.4); color: #fda4af; }
+    .inline-banner.warn { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #fbbf24; }
+    .inline-msg { font-size: 11.5px; margin-top: 5px; }
+
+    @media (max-width: 760px) {
+      .setting-row { grid-template-columns: 1fr; gap: 8px; }
+      .sb-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Log Console */
+    .log-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      height: 440px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+    .log-line { display: flex; gap: 12px; padding: 2px 0; border-bottom: 1px solid rgba(31,41,55,0.4); }
+
+    /* Modal & Toast */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75);
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px; z-index: 50;
+    }
+    .modal-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      max-width: 680px;
+      max-height: 92vh;
+      overflow-y: auto;
+      width: 100%;
+      padding: 22px;
+    }
+    .toast {
+      position: fixed; bottom: 22px; right: 22px; z-index: 60;
+      background: var(--primary); color: #fff;
+      padding: 10px 18px; border-radius: 8px;
+      font-size: 13px; font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+      max-width: 460px;
+    }
+    .toast.err { background: #be123c; }
+
+    /* Text Utility Colors */
+    .c-emerald { color: #34d399; }
+    .c-cyan { color: #22d3ee; }
+    .c-indigo { color: #818cf8; }
+    .c-amber { color: #fbbf24; }
+    .c-rose { color: #fb7185; }
+    .c-purple { color: #c084fc; }
+    .c-muted { color: var(--text-muted); }
+  </style>
+</head>
+<body x-data="madnessApp()" x-init="init()">
+
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">M</div>
+        <div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <h1>M.A.D.N.E.S.S.</h1>
+            {% if app_version %}<span class="badge badge-meta mono" style="margin-left:0;">v{{ app_version }}</span>{% endif %}
+          </div>
+          <p>Media Archiving/Downloading by Nightmarishly Engineered Shell Script</p>
+        </div>
+      </div>
+
+      <div class="badge-row">
+        <button x-show="overview.maintenance_mode || overview.maintenance_running || overview.maintenance_pending"
+                x-cloak
+                @click="switchTab('settings')"
+                class="badge badge-warn"
+                style="cursor:pointer;"
+                title="Maintenance mode status — click to configure">
+          Maint: <strong x-text="overview.maintenance_running ? 'Running' : (overview.maintenance_pending ? 'Queued' : 'Paused')"></strong>
+        </button>
+        <span class="badge"
+              :class="cookieBadgeClass(overview.cookie_status)"
+              :title="overview.cookie_expires_at ? ('Earliest token expires: ' + overview.cookie_expires_at) : ''">
+          Cookie: <strong x-text="overview.cookie_status || 'unknown'"></strong><span x-show="overview.cookie_status === 'valid' && overview.cookie_days_left !== null && overview.cookie_days_left !== undefined" x-text="' (' + overview.cookie_days_left + 'd)'"></span>
+        </span>
+        <span class="badge" :class="overview.plex_configured ? 'badge-info' : ''">
+          Plex: <strong x-text="overview.plex_configured ? overview.plex_host : 'Unconfigured'"></strong>
+        </span>
+        <span class="badge">
+          yt-dlp: <strong class="mono" x-text="overview.ytdlp_version || '...'"></strong>
+        </span>
+      </div>
+
+      <div class="nav-group">
+        <nav class="nav-tabs">
+          <button class="nav-tab" :class="{ 'active': tab === 'overview' }" @click="switchTab('overview')">Overview</button>
+          <button class="nav-tab" :class="{ 'active': tab === 'sources' }" @click="switchTab('sources')">Sources &amp; Rules</button>
+          <button class="nav-tab" :class="{ 'active': tab === 'media' }" @click="switchTab('media')">Media Library</button>
+          <button class="nav-tab" :class="{ 'active': tab === 'jobs' }" @click="switchTab('jobs')">Jobs &amp; Logs</button>
+          <button class="nav-tab" :class="{ 'active': tab === 'history' }" @click="switchTab('history')">History</button>
+          <button class="nav-tab" :class="{ 'active': tab === 'settings' }" @click="switchTab('settings')">Settings</button>
+        </nav>
+        <button x-show="overview.auth_enabled"
+                x-cloak
+                @click="logout()"
+                class="btn btn-sm"
+                :title="'Signed in as ' + (overview.auth_username || 'admin') + ' — click to sign out'">
+          Sign Out (<span x-text="overview.auth_username || 'admin'"></span>)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div x-show="toast" x-cloak class="toast" :class="{ 'err': toastIsError }" x-text="toast"></div>
+
+  <main class="container">
+
+    <!-- Global Maintenance Mode Banner -->
+    <div x-show="overview.maintenance_mode" x-cloak class="maint-banner">
+      <div>
+        <strong>Maintenance Mode Active</strong> —
+        <span x-show="overview.maintenance_running">
+          A maintenance cycle is currently running (disk verification, metadata refresh, full Plex sync &amp; log pruning). Indexing and downloading will resume automatically once finished.
+        </span>
+        <span x-show="!overview.maintenance_running">
+          Scheduled pipeline runs, indexing, and downloads are paused until maintenance mode is disabled.
+        </span>
+      </div>
+      <div class="btn-row">
+        <button x-show="!overview.maintenance_running" @click="toggleMaintenance(false)" :disabled="togglingMaintenance" class="btn btn-sm btn-emerald">
+          <span x-show="togglingMaintenance" class="spinner"></span>▶ Resume Normal Ops
+        </button>
+        <button @click="switchTab('overview')" x-show="tab !== 'overview'" class="btn btn-sm">View Jobs</button>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 1: OVERVIEW ==================== -->
+    <section x-show="tab === 'overview'" x-cloak class="stack">
+      <div class="panel panel-pad" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
+        <div>
+          <div class="panel-title">Pipeline Quick Actions</div>
+          <div class="panel-sub">
+            Queue background jobs for the container daemon
+            <span x-show="overview.maintenance_last_run_at" class="mono" style="margin-left:8px; color:var(--text-dim);">
+              &bull; Last maintenance: <span x-text="overview.maintenance_last_run_at"></span>
+            </span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button @click="queueJob('full_run')" class="btn btn-primary">▶ Run Full Pipeline</button>
+          <button @click="queueJob('index_source')" class="btn">Index Sources</button>
+          <button @click="queueJob('download_video')" class="btn">Download Videos</button>
+          <button @click="queueJob('download_audio')" class="btn">Download Audio</button>
+          <button @click="queueJob('prune_media')" class="btn">Run Pruner</button>
+          <button @click="queueJob('sync_plex', 'full')" class="btn btn-amber">Sync Plex (Full)</button>
+          <button @click="queueJob('verify_media')" class="btn">Verify Disk</button>
+          <button @click="queueJob('verify_media', '--fix')" class="btn btn-amber" title="Verify files and auto-fix mismatches (adopt orphans, quarantine corrupt files, rename misnamed items)">Verify Disk (Fix)</button>
+          <button @click="queueJob('maintenance')" :disabled="overview.maintenance_running || overview.maintenance_pending" class="btn btn-cyan" title="Pauses indexing/downloads, verifies files, refreshes metadata, runs full Plex sync &amp; prunes old logs">
+            <span x-show="overview.maintenance_running || overview.maintenance_pending" class="spinner"></span>
+            <span x-text="overview.maintenance_running ? 'Maintenance Running...' : (overview.maintenance_pending ? 'Maintenance Queued' : 'Run Maintenance')"></span>
+          </button>
+          <button @click="toggleMaintenance()" :disabled="togglingMaintenance || overview.maintenance_running" class="btn" :class="overview.maintenance_mode ? 'btn-emerald' : 'btn-amber'" title="Pause or resume indexing and downloads without running maintenance jobs">
+            <span x-show="togglingMaintenance" class="spinner"></span>
+            <span x-text="overview.maintenance_mode ? '▶ Resume Ops' : '⏸ Pause (Maint.)'"></span>
+          </button>
+          <button @click="updateYtdlp()" :disabled="updatingYtdlp" class="btn" :title="'Current version: ' + (overview.ytdlp_version || 'unknown')">
+            <span x-show="updatingYtdlp" class="spinner"></span>
+            <span x-text="updatingYtdlp ? 'Updating yt-dlp...' : '↻ Update yt-dlp'"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Downloaded Videos</div>
+          <div class="stat-value c-emerald" x-text="overview.video_counts?.downloaded || 0"></div>
+          <div class="stat-meta">
+            Queued: <strong x-text="overview.video_counts?.queued || 0"></strong> &bull;
+            Pruned: <strong x-text="overview.video_counts?.pruned || 0"></strong>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Downloaded Audio Albums</div>
+          <div class="stat-value c-cyan" x-text="overview.audio_counts?.downloaded || 0"></div>
+          <div class="stat-meta">
+            Queued: <strong x-text="overview.audio_counts?.queued || 0"></strong> &bull;
+            Skipped: <strong x-text="overview.audio_counts?.skipped || 0"></strong>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active Sources</div>
+          <div class="stat-value c-indigo">
+            <span x-text="overview.sources_active || 0"></span>
+            <span style="font-size:15px; color:var(--text-dim); font-weight:400;">/ <span x-text="overview.sources_total || 0"></span></span>
+          </div>
+          <div class="stat-meta">Tracked Channels: <strong x-text="overview.total_channels || 0"></strong></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Failed / Waiting</div>
+          <div class="stat-value c-rose" x-text="(overview.video_counts?.failed || 0) + (overview.audio_counts?.failed || 0)"></div>
+          <div class="stat-meta">
+            Waiting/Processing: <strong x-text="(overview.video_counts?.waiting || 0) + (overview.video_counts?.processing || 0)"></strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Recent Jobs</div>
+          <button @click="loadOverview()" class="btn btn-sm">↻ Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Task</th>
+                <th>Target</th>
+                <th>Trigger</th>
+                <th>Status</th>
+                <th>Started</th>
+                <th>Finished</th>
+                <th class="text-right">Logs</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="j in overview.recent_jobs" :key="j.job_id">
+                <tr>
+                  <td class="mono c-muted" x-text="'#' + j.job_id"></td>
+                  <td style="font-weight:600; color:#fff;" x-text="j.task_type"></td>
+                  <td class="mono c-muted" x-text="j.target_id"></td>
+                  <td class="c-muted" x-text="j.triggered_by"></td>
+                  <td>
+                    <span class="badge"
+                          :class="{
+                            'badge-ok': j.status === 'completed',
+                            'badge-info': j.status === 'running',
+                            'badge-warn': j.status === 'pending',
+                            'badge-err': j.status === 'failed'
+                          }"
+                          x-text="j.status"></span>
+                  </td>
+                  <td class="mono c-muted" x-text="j.started_at || '-'"></td>
+                  <td class="mono c-muted" x-text="j.finished_at || '-'"></td>
+                  <td class="text-right">
+                    <button @click="openJobLogs(j.job_id)" class="btn btn-sm">View Logs</button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: SOURCES & RULES ==================== -->
+    <section x-show="tab === 'sources'" x-cloak class="stack">
+      <div class="panel panel-pad" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+        <div>
+          <div class="panel-title">Configured Sources</div>
+          <div class="panel-sub">Manage channels, playlists, retention limits, MKV track overrides, SponsorBlock rules, metadata refreshes, and regex rule simulation</div>
+        </div>
+        <button @click="openSourceModal()" class="btn btn-primary">+ Add / Update Source</button>
+      </div>
+
+      <!-- Live Rule Simulator Panel -->
+      <div x-show="previewSource" x-cloak class="panel panel-pad stack" style="border-color: var(--cyan);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div class="panel-title c-cyan">Live Rule Simulator: <span style="color:#fff;" x-text="previewSource?.name"></span></div>
+            <div class="panel-sub">
+              Evaluating against <strong x-text="previewData.total_catalog || 0"></strong> cached catalog items in MariaDB
+              <span x-show="previewData.truncated" x-cloak class="c-amber" style="margin-left:6px;"
+                    x-text="'(showing first ' + (previewData.items?.length || 0) + ' of ' + (previewData.total_matched || 0) + ')'"></span>
+            </div>
+          </div>
+          <button @click="previewSource = null; previewError = ''" class="btn btn-sm">✕ Close Simulator</button>
+        </div>
+        <div x-show="previewError" x-cloak class="inline-banner err" style="margin-top:0;" x-text="previewError"></div>
+
+        <div class="filter-grid">
+          <div>
+            <label class="field-label">Include Regex</label>
+            <input type="text" class="mono" x-model="previewForm.regex_include" @input.debounce.250ms="runPreview()" placeholder="e.g. Medivh|Podcast" />
+          </div>
+          <div>
+            <label class="field-label">Exclude Regex</label>
+            <input type="text" class="mono" x-model="previewForm.regex_exclude" @input.debounce.250ms="runPreview()" placeholder="e.g. #shorts|Trailer" />
+          </div>
+          <div>
+            <label class="field-label">Max Videos (0 = Unlimited)</label>
+            <input type="number" class="mono" x-model="previewForm.max_videos" @input.debounce.250ms="runPreview()" />
+          </div>
+          <div style="display:flex; align-items:flex-end; padding-bottom:6px;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+              <input type="checkbox" x-model="previewForm.only_keep" @change="runPreview()" />
+              <span>Show KEEP only (<strong class="c-emerald" x-text="previewData.total_keep || 0"></strong> matching)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="max-height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Pos</th>
+                <th>File ID</th>
+                <th>Simulated Action</th>
+                <th>Title</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="item in previewData.items" :key="item.file_id">
+                <tr>
+                  <td class="mono c-muted" x-text="item.position_index"></td>
+                  <td class="mono c-indigo" x-text="item.file_id"></td>
+                  <td class="mono" style="font-weight:700;"
+                      :class="{
+                        'c-emerald': item.action.startsWith('KEEP'),
+                        'c-amber': item.action.startsWith('FILTER'),
+                        'c-purple': item.action === 'PRUNE'
+                      }"
+                      x-text="item.action"></td>
+                  <td x-text="item.title"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Status</th>
+                <th>Type</th>
+                <th>Name / Target ID</th>
+                <th>Quality / Tracks</th>
+                <th>Max Keep</th>
+                <th>Catalog / DL</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="s in sources" :key="s.source_id">
+                <tr>
+                  <td class="mono c-muted" x-text="s.source_id"></td>
+                  <td>
+                    <button @click="toggleSource(s.source_id)" class="badge" style="cursor:pointer;"
+                            :class="s.enabled ? 'badge-ok' : ''"
+                            x-text="s.enabled ? 'Enabled' : 'Disabled'"></button>
+                  </td>
+                  <td class="mono c-muted" style="text-transform:uppercase;" x-text="s.source_type"></td>
+                  <td>
+                    <button @click="viewSourceMedia(s.source_id)" class="btn-link" style="font-weight:600; color:#fff; font-size:12.5px; text-align:left; padding:0;" x-text="s.name" title="View indexed media for this source"></button>
+                    <div class="mono c-muted" style="font-size:11px;" x-text="s.target_id"></div>
+                  </td>
+                  <td>
+                    <div>
+                      <span class="badge" x-text="s.video_resolution"></span>
+                      <span x-show="s.audio_format" class="badge badge-info" :title="'Standalone music album extraction: ' + s.audio_format" x-text="s.audio_format"></span>
+                    </div>
+                    <div x-show="s.video_audio_langs || s.subtitle_languages || (s.subtitle_auto_fallback !== null && s.subtitle_auto_fallback !== undefined) || (s.sb_video_mode && s.sb_video_mode !== 'disable') || (s.sb_audio_mode && s.sb_audio_mode !== 'disable')"
+                         style="margin-top:4px; display:flex; flex-wrap:wrap; gap:4px;">
+                      <span x-show="s.video_audio_langs" class="badge badge-meta mono" style="margin-left:0;" :title="'MKV Audio Tracks override: ' + s.video_audio_langs" x-text="'aud:' + s.video_audio_langs"></span>
+                      <span x-show="s.subtitle_languages" class="badge badge-meta mono" style="margin-left:0;" :title="'MKV Subtitles override: ' + s.subtitle_languages" x-text="'sub:' + s.subtitle_languages"></span>
+                      <span x-show="s.subtitle_auto_fallback !== null && s.subtitle_auto_fallback !== undefined" class="badge badge-meta mono" style="margin-left:0;" title="Auto-generated subtitle fallback override" x-text="Number(s.subtitle_auto_fallback) === 1 ? 'asr:on' : 'asr:off'"></span>
+                      <span x-show="s.sb_video_mode && s.sb_video_mode !== 'disable'"
+                            class="badge badge-meta mono"
+                            :class="s.sb_video_mode === 'remove' ? 'badge-sb-remove' : 'badge-sb-mark'"
+                            style="margin-left:0;"
+                            :title="'Video SponsorBlock: ' + s.sb_video_mode + (Number(s.sb_video_required) === 1 ? ' (required — waits up to 14d)' : '') + ' | categories: ' + (s.sb_video_flags || 'all')"
+                            x-text="'sb-v:' + s.sb_video_mode + (Number(s.sb_video_required) === 1 ? '*' : '')"></span>
+                      <span x-show="s.sb_audio_mode && s.sb_audio_mode !== 'disable'"
+                            class="badge badge-meta badge-sb-audio mono"
+                            style="margin-left:0;"
+                            :title="'Audio SponsorBlock: ' + s.sb_audio_mode + (Number(s.sb_audio_required) === 1 ? ' (required — waits up to 14d)' : '') + ' | categories: ' + (s.sb_audio_flags || 'all')"
+                            x-text="'sb-a:' + s.sb_audio_mode + (Number(s.sb_audio_required) === 1 ? '*' : '')"></span>
+                    </div>
+                  </td>
+                  <td class="mono" x-text="s.max_videos || '∞'"></td>
+                  <td>
+                    <button @click="openPreview(s)" class="btn-link c-muted" style="padding:0;" title="Open Rule Simulator"><span x-text="s.catalog_count"></span> cached</button> /
+                    <button x-show="s.video_resolution !== 'none'" @click="viewSourceMedia(s.source_id, 'downloaded', '')" class="btn-link c-emerald" style="font-weight:700; padding:0;" title="View downloaded videos"><span x-text="s.downloaded_videos"></span> DL</button><span x-show="s.video_resolution !== 'none' && s.audio_format" class="c-muted"> / </span><button x-show="s.video_resolution === 'none' || s.audio_format" @click="viewSourceMedia(s.source_id, '', 'downloaded')" class="btn-link c-cyan" style="font-weight:700; padding:0;" title="View downloaded audio albums"><span x-text="s.downloaded_audio || 0"></span> Aud</button>
+                  </td>
+                  <td class="text-right">
+                    <div class="btn-row" style="justify-content:flex-end;">
+                      <button @click="openPreview(s)" class="btn btn-sm">Rule Simulator</button>
+                      <button @click="refreshSourceMetadata(s)" :disabled="Boolean(busySourceMeta[s.source_id])" class="btn btn-sm btn-cyan" title="Refresh channel/playlist metadata, description, artwork &amp; folder renames from upstream">
+                        <span x-show="busySourceMeta[s.source_id]" class="spinner"></span>↻ Metadata
+                      </button>
+                      <button @click="openSourceModal(s)" class="btn btn-sm">Edit</button>
+                      <button @click="queueJob('index_source', s.source_id)" class="btn btn-sm btn-primary">Index</button>
+                      <button @click="deleteSource(s)" class="btn btn-sm btn-rose" title="Delete source rule (keeps downloaded files on disk)">Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: MEDIA LIBRARY ==================== -->
+    <section x-show="tab === 'media'" x-cloak class="stack">
+      <div class="panel panel-pad filter-grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));">
+        <div>
+          <label class="field-label">Search Title / Channel / ID</label>
+          <input type="text" x-model="mediaFilter.q" @input.debounce.300ms="resetAndLoadMedia()" placeholder="Search..." />
+        </div>
+        <div>
+          <label class="field-label">Filter by Source</label>
+          <select x-model="mediaFilter.source_id" @change="resetAndLoadMedia()">
+            <option value="">All Sources</option>
+            <template x-for="s in mediaSources" :key="s.source_id">
+              <option :value="String(s.source_id)" :selected="String(s.source_id) === String(mediaFilter.source_id)" x-text="s.name"></option>
+            </template>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Filter by Channel</label>
+          <select x-model="mediaFilter.channel_id" @change="resetAndLoadMedia()">
+            <option value="">All Channels</option>
+            <template x-for="c in mediaChannels" :key="c.channel_id">
+              <option :value="c.channel_id" :selected="c.channel_id === mediaFilter.channel_id" x-text="c.name"></option>
+            </template>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Media Type</label>
+          <select x-model="mediaFilter.media_type" @change="resetAndLoadMedia()">
+            <option value="">All Types</option>
+            <option value="video">Video</option>
+            <option value="short">Short</option>
+            <option value="live">Live</option>
+            <option value="waslive">Live Broadcast</option>
+            <option value="members_only">Members</option>
+            <option value="hidden_broadcast">Hidden Live</option>
+            <option value="normal_private">Private</option>
+            <option value="short_private">Short (Private)</option>
+            <option value="video_age_gated">Video (Age-gated)</option>
+            <option value="short_age_gated">Short (Age-gated)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Video Status</label>
+          <select x-model="mediaFilter.video_status" @change="resetAndLoadMedia()">
+            <option value="">All Video Statuses</option>
+            <option value="downloaded">downloaded</option>
+            <option value="queued">queued</option>
+            <option value="processing">processing</option>
+            <option value="waiting">waiting</option>
+            <option value="sb_wait">sb_wait</option>
+            <option value="pruned">pruned</option>
+            <option value="failed">failed</option>
+            <option value="skipped">skipped</option>
+            <option value="ignore">ignore</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Audio Status</label>
+          <select x-model="mediaFilter.audio_status" @change="resetAndLoadMedia()">
+            <option value="">All Audio Statuses</option>
+            <option value="downloaded">downloaded</option>
+            <option value="queued">queued</option>
+            <option value="sb_wait">sb_wait</option>
+            <option value="none">none</option>
+            <option value="skipped">skipped</option>
+            <option value="failed">failed</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="panel-title">Media Items</span>
+            <span class="c-muted" style="font-size:12px; margin-left:8px;">
+              Showing <strong x-text="mediaRangeLabel()"></strong> of <strong x-text="mediaTotal"></strong>
+            </span>
+          </div>
+          <div class="btn-row" style="align-items:center;">
+            <button x-show="hasMediaFilters()" @click="clearMediaFilters()" class="btn btn-sm">✕ Clear Filters</button>
+            <div x-show="mediaPages > 1" x-cloak class="btn-row" style="align-items:center; gap:6px;">
+              <button @click="goMediaPage(mediaFilter.page - 1)" :disabled="mediaFilter.page <= 1" class="btn btn-sm">← Prev</button>
+              <span class="mono c-muted" style="font-size:11.5px;" x-text="mediaFilter.page + ' / ' + mediaPages"></span>
+              <button @click="goMediaPage(mediaFilter.page + 1)" :disabled="mediaFilter.page >= mediaPages" class="btn btn-sm">Next →</button>
+            </div>
+            <select x-model="mediaFilter.limit" @change="resetAndLoadMedia()" style="width:auto; padding:4px 8px; font-size:11.5px;">
+              <option value="100">100 rows</option>
+              <option value="250">250 rows</option>
+              <option value="500">500 rows</option>
+            </select>
+            <button @click="loadMedia()" class="btn btn-sm">↻ Refresh</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="media-table">
+            <thead>
+              <tr>
+                <th class="th-sort" :class="{ 'active': mediaFilter.sort === 'file_id' }" @click="sortMedia('file_id')">
+                  File ID<span class="sort-arrow" x-text="sortIndicator('file_id')"></span>
+                </th>
+                <th class="th-sort" :class="{ 'active': mediaFilter.sort === 'channel' }" @click="sortMedia('channel')">
+                  Channel<span class="sort-arrow" x-text="sortIndicator('channel')"></span>
+                </th>
+                <th class="th-sort" :class="{ 'active': mediaFilter.sort === 'episode' }" @click="sortMedia('episode')">
+                  Episode<span class="sort-arrow" x-text="sortIndicator('episode')"></span>
+                </th>
+                <th class="th-sort" :class="{ 'active': mediaFilter.sort === 'published' }" @click="sortMedia('published')">
+                  Published<span class="sort-arrow" x-text="sortIndicator('published')"></span>
+                </th>
+                <th class="th-sort" :class="{ 'active': mediaFilter.sort === 'title' }" @click="sortMedia('title')">
+                  Title<span class="sort-arrow" x-text="sortIndicator('title')"></span>
+                </th>
+                <th>Type</th>
+                <th class="th-sort" :class="{ 'active': mediaFilter.sort === 'video_status' }" @click="sortMedia('video_status')">
+                  Video<span class="sort-arrow" x-text="sortIndicator('video_status')"></span>
+                </th>
+                <th class="th-sort" :class="{ 'active': mediaFilter.sort === 'audio_status' }" @click="sortMedia('audio_status')">
+                  Audio<span class="sort-arrow" x-text="sortIndicator('audio_status')"></span>
+                </th>
+                <th class="th-sort" :class="{ 'active': mediaFilter.sort === 'plex_rk' }" @click="sortMedia('plex_rk')">
+                  Plex RK<span class="sort-arrow" x-text="sortIndicator('plex_rk')"></span>
+                </th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-if="mediaItems.length === 0">
+                <tr>
+                  <td colspan="10" class="c-muted" style="text-align:center; padding:24px;">
+                    No indexed media matching current filters.
+                  </td>
+                </tr>
+              </template>
+              <template x-for="m in mediaItems" :key="m.file_id">
+                <tr>
+                  <td class="mono">
+                    <a :href="'https://www.youtube.com/watch?v=' + m.file_id" target="_blank" rel="noopener noreferrer" class="media-link c-indigo" x-text="m.file_id"></a>
+                  </td>
+                  <td class="col-channel" :title="m.channel_name" x-text="m.channel_name"></td>
+                  <td class="mono c-muted" x-text="'S' + m.upload_year + 'E' + String(m.year_index).padStart(3, '0')"></td>
+                  <td class="mono c-muted" :title="m.published_at || ''" x-text="m.published_at ? m.published_at.slice(0, 16) : '-'"></td>
+                  <td class="col-title" :title="m.title" x-text="m.title"></td>
+                  <td>
+                    <span class="badge"
+                          :class="mediaTypeBadgeClass(m.media_type)"
+                          :title="'media_type: ' + (m.media_type || 'video')"
+                          x-text="formatMediaType(m.media_type)"></span>
+                  </td>
+                  <td>
+                    <span class="badge" :class="[statusBadgeClass(m.video_status), m.video_error ? 'has-tip' : '']" :title="m.video_error || ''" x-text="m.video_status"></span>
+                    <span x-show="m.video_status === 'downloaded' && m.video_resolution"
+                          class="badge badge-meta mono"
+                          :title="(m.video_dimensions || m.video_resolution) + (m.video_ext ? ' (' + m.video_ext + ')' : '')"
+                          x-text="m.video_resolution"></span>
+                  </td>
+                  <td>
+                    <span class="badge" :class="[statusBadgeClass(m.audio_status, true), m.audio_error ? 'has-tip' : '']" :title="m.audio_error || ''" x-text="m.audio_status"></span>
+                    <span x-show="m.audio_status === 'downloaded' && m.audio_format"
+                          class="badge badge-meta mono"
+                          x-text="m.audio_format"></span>
+                  </td>
+                  <td class="mono c-muted">
+                    <span>V:</span><a x-show="m.video_rating_key && plexMachineId" :href="plexItemUrl(m.video_rating_key)" target="_blank" rel="noopener noreferrer" class="media-link c-indigo" title="Open video in Plex Web" x-text="m.video_rating_key"></a><span x-show="!m.video_rating_key || !plexMachineId" :title="m.video_rating_key ? 'Run Plex sync or Test Connection in Settings to enable Plex Web links' : ''" x-text="m.video_rating_key || '-'"></span>
+                    <span style="margin:0 3px;">/</span>
+                    <span>A:</span><a x-show="m.album_rating_key && plexMachineId" :href="plexItemUrl(m.album_rating_key)" target="_blank" rel="noopener noreferrer" class="media-link c-cyan" title="Open album in Plex Web" x-text="m.album_rating_key"></a><span x-show="!m.album_rating_key || !plexMachineId" :title="m.album_rating_key ? 'Run Plex sync or Test Connection in Settings to enable Plex Web links' : ''" x-text="m.album_rating_key || '-'"></span>
+                  </td>
+                  <td class="text-right">
+                    <div class="action-btns">
+                      <button @click="refreshMediaMetadata(m)" :disabled="Boolean(busyMedia[m.file_id])" class="btn btn-sm btn-cyan" title="Refresh title, description, thumbnail &amp; availability from upstream">
+                        <span x-show="busyMedia[m.file_id] === 'meta'" class="spinner"></span>↻ Meta
+                      </button>
+                      <template x-if="m.video_status === 'downloaded' || m.audio_status === 'downloaded'">
+                        <button @click="redownloadMedia(m)" :disabled="Boolean(busyMedia[m.file_id])" class="btn btn-sm btn-amber" title="Delete local file(s) and immediately queue re-download">
+                          <span x-show="busyMedia[m.file_id] === 'redownload'" class="spinner"></span>Re-DL
+                        </button>
+                      </template>
+                      <template x-if="m.video_status === 'downloaded' || m.audio_status === 'downloaded'">
+                        <button @click="deleteMedia(m)" :disabled="Boolean(busyMedia[m.file_id])" class="btn btn-sm btn-rose" title="Delete downloaded file(s) from disk and mark ignored">
+                          <span x-show="busyMedia[m.file_id] === 'delete'" class="spinner"></span>Delete
+                        </button>
+                      </template>
+                      <template x-if="m.audio_status === 'failed'">
+                        <button @click="setMediaStatus(m.file_id, null, 'queued')" :disabled="Boolean(busyMedia[m.file_id])" class="btn btn-sm btn-cyan" title="Re-queue failed audio download">Retry Aud</button>
+                      </template>
+                      <template x-if="m.video_status !== 'downloaded' && m.video_status !== 'queued'">
+                        <button @click="setMediaStatus(m.file_id, 'queued', null)" :disabled="Boolean(busyMedia[m.file_id])" class="btn btn-sm">Queue Vid</button>
+                      </template>
+                      <template x-if="m.video_status !== 'downloaded' && m.video_status !== 'ignore'">
+                        <button @click="setMediaStatus(m.file_id, 'ignore', null)" :disabled="Boolean(busyMedia[m.file_id])" class="btn btn-sm">Ignore</button>
+                      </template>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <div x-show="mediaPages > 1" x-cloak class="pager-bar">
+          <span class="c-muted">Showing <strong x-text="mediaRangeLabel()"></strong> of <strong x-text="mediaTotal"></strong> items</span>
+          <div class="btn-row" style="align-items:center; gap:6px;">
+            <button @click="goMediaPage(1)" :disabled="mediaFilter.page <= 1" class="btn btn-sm">« First</button>
+            <button @click="goMediaPage(mediaFilter.page - 1)" :disabled="mediaFilter.page <= 1" class="btn btn-sm">← Prev</button>
+            <span class="mono c-muted" x-text="'Page ' + mediaFilter.page + ' of ' + mediaPages"></span>
+            <button @click="goMediaPage(mediaFilter.page + 1)" :disabled="mediaFilter.page >= mediaPages" class="btn btn-sm">Next →</button>
+            <button @click="goMediaPage(mediaPages)" :disabled="mediaFilter.page >= mediaPages" class="btn btn-sm">Last »</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: JOBS & LIVE LOGS ==================== -->
+    <section x-show="tab === 'jobs'" x-cloak class="stack">
+      <div class="panel panel-pad stack">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+          <div>
+            <div class="panel-title" style="display:flex; align-items:center; gap:8px;">
+              <span>Job Log Console</span>
+              <span x-show="activeLogJobId" class="c-indigo" x-text="'#' + activeLogJobId"></span>
+              <span x-show="activeJob?.status" x-cloak class="badge"
+                    :class="{
+                      'badge-ok': activeJob?.status === 'completed',
+                      'badge-info': activeJob?.status === 'running',
+                      'badge-warn': activeJob?.status === 'pending',
+                      'badge-err': activeJob?.status === 'failed'
+                    }"
+                    x-text="activeJob?.status"></span>
+            </div>
+            <div class="panel-sub">Granular worker output from the MariaDB job_logs table</div>
+          </div>
+          <div class="btn-row" style="align-items:center;">
+            <select :value="activeLogJobId ? String(activeLogJobId) : ''"
+                    @change="if ($event.target.value) openJobLogs(Number($event.target.value))"
+                    style="width:auto; min-width:280px; padding:5px 10px; font-size:12px;">
+              <option value="">Select a recent job...</option>
+              <template x-for="j in jobsList" :key="'js-' + j.job_id">
+                <option :value="String(j.job_id)"
+                        :selected="Number(j.job_id) === Number(activeLogJobId)"
+                        x-text="`#${j.job_id} — ${j.task_type} (${j.target_id}) [${j.status}]`"></option>
+              </template>
+            </select>
+            <button @click="loadJobsList(); if (activeLogJobId) loadJobLogs(activeLogJobId)" class="btn btn-sm">↻ Refresh</button>
+          </div>
+        </div>
+
+        <div class="log-box">
+          <template x-if="jobLogs.length === 0">
+            <div class="c-muted">Click "View Logs" on any job in the Overview tab to inspect its output.</div>
+          </template>
+          <template x-for="l in jobLogs" :key="l.log_id">
+            <div class="log-line">
+              <span class="c-muted" style="flex-shrink:0;" x-text="l.created_at"></span>
+              <span class="c-indigo" style="flex-shrink:0; width:145px; overflow:hidden; text-overflow:ellipsis;" x-text="l.script_name"></span>
+              <span :class="{ 'c-rose': l.log_level === 1, 'c-amber': l.log_level === 2 }" x-text="l.message"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4B: MEDIA HISTORY ==================== -->
+    <section x-show="tab === 'history'" x-cloak class="stack">
+      <div class="panel panel-pad" style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px;">
+        <div class="filter-grid" style="flex:1; min-width:260px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+          <div>
+            <label class="field-label">Filter by File ID</label>
+            <input type="text" class="mono" x-model="historyFilter.file_id" @input.debounce.300ms="loadHistory()" placeholder="e.g. EXAMPLEID01" />
+          </div>
+          <div>
+            <label class="field-label">Filter by Field</label>
+            <select x-model="historyFilter.field" @change="loadHistory()">
+              <option value="">All Fields</option>
+              <option value="video_status">video_status</option>
+              <option value="title">title</option>
+              <option value="description">description</option>
+              <option value="thumbnail_url">thumbnail_url</option>
+              <option value="media_type">media_type</option>
+              <option value="is_available">is_available</option>
+              <option value="year_index">year_index</option>
+            </select>
+          </div>
+        </div>
+        <button @click="loadHistory()" :disabled="loadingHistory" class="btn btn-sm">
+          <span x-show="loadingHistory" class="spinner"></span>↻ Refresh
+        </button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Media History <span class="c-muted" style="font-size:12px; font-weight:400;" x-text="'(' + historyItems.length + ' recent entries)'"></span></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Changed At</th>
+                <th>File ID</th>
+                <th>Title</th>
+                <th>Field</th>
+                <th>Old Value</th>
+                <th>New Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-if="historyItems.length === 0">
+                <tr>
+                  <td colspan="6" class="c-muted" style="text-align:center; padding:24px;">No matching media history entries.</td>
+                </tr>
+              </template>
+              <template x-for="h in historyItems" :key="h.history_id">
+                <tr>
+                  <td class="mono c-muted" x-text="h.changed_at"></td>
+                  <td class="mono">
+                    <a :href="'https://www.youtube.com/watch?v=' + h.file_id" target="_blank" rel="noopener noreferrer" class="media-link c-indigo" x-text="h.file_id"></a>
+                  </td>
+                  <td class="truncate-cell" :title="h.title || ''" x-text="h.title || '-'"></td>
+                  <td class="mono c-cyan" x-text="h.field_name"></td>
+                  <td class="truncate-cell mono c-muted" :title="h.old_value" x-text="h.old_value || '—'"></td>
+                  <td class="truncate-cell mono" :title="h.new_value" x-text="h.new_value || '—'"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: GLOBAL SETTINGS ==================== -->
+    <section x-show="tab === 'settings'" x-cloak class="stack">
+      <div class="panel panel-pad" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+        <div>
+          <div class="panel-title">Global Configuration</div>
+          <div class="panel-sub">Stored in MariaDB — changes take effect on the next daemon cycle or job run</div>
+        </div>
+        <div class="btn-row">
+          <button @click="loadSettings()" :disabled="savingSettings" class="btn">↻ Reload</button>
+          <button @click="saveSettings()" :disabled="savingSettings" class="btn btn-primary">
+            <span x-show="savingSettings" class="spinner"></span>
+            <span x-text="savingSettings ? 'Saving...' : 'Save Settings'"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. Web UI Authentication & Security -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Web UI Authentication &amp; Security</div>
+            <div class="panel-sub">Single-user admin login for the Control Center and API, or disable for upstream reverse-proxy auth</div>
+          </div>
+          <button type="button" @click="saveAuth()" :disabled="savingAuth" class="btn btn-sm btn-primary">
+            <span x-show="savingAuth" class="spinner"></span>
+            <span x-text="savingAuth ? 'Updating...' : 'Save Auth Settings'"></span>
+          </button>
+        </div>
+        <div class="panel-pad">
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Authentication Mode <span class="mono setting-key">auth_enabled</span></div>
+              <div class="setting-desc">
+                Protects both the Web UI and all <span class="mono">/api/*</span> endpoints with a signed HTTP-only session cookie. Disable only if access is enforced by an upstream reverse proxy (Authelia, Authentik, Organizr, Cloudflare Access) or a strictly private LAN.
+              </div>
+            </div>
+            <div>
+              <div class="status-strip">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
+                  <input type="checkbox" x-model="authForm.enabled" />
+                  <span>Require username &amp; password login</span>
+                </label>
+                <span class="badge"
+                      :class="authInfo.enabled ? 'badge-ok' : 'badge-warn'"
+                      x-text="authInfo.enabled ? ('Enabled (' + (authInfo.username || 'admin') + ')') : 'Disabled'"></span>
+              </div>
+              <div x-show="!authForm.enabled" x-cloak class="inline-banner warn">
+                <strong>Security Warning:</strong> With authentication disabled, anyone who can reach this Web UI can view Plex/Telegram tokens, delete downloaded media from disk, and queue jobs. Only leave disabled behind a trusted reverse proxy or private LAN.
+              </div>
+              <div x-show="authMsg" x-cloak class="inline-banner" :class="authOk ? 'ok' : 'err'" x-text="authMsg"></div>
+            </div>
+          </div>
+
+          <div class="setting-row" x-show="authInfo.enabled && authInfo.has_password" x-cloak>
+            <div>
+              <div class="setting-name">Current Password</div>
+              <div class="setting-desc">
+                Required when disabling authentication, changing the admin username, or setting a new password.
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:380px;">
+                <input :type="showAuthSecrets.current ? 'text' : 'password'" x-model="authForm.current_password" placeholder="Enter current password" autocomplete="current-password" />
+                <button type="button" @click="showAuthSecrets.current = !showAuthSecrets.current" class="btn btn-sm" x-text="showAuthSecrets.current ? 'Hide' : 'Show'"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row" x-show="authForm.enabled" x-cloak>
+            <div>
+              <div class="setting-name">Admin Credentials <span class="mono setting-key">auth_username</span></div>
+              <div class="setting-desc">
+                Single admin account stored in MariaDB with salted password hashing. Changing the password automatically signs out all other browsers.
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px; max-width:520px;">
+              <div>
+                <label class="field-label">Username</label>
+                <input type="text" x-model="authForm.username" placeholder="admin" autocomplete="username" />
+              </div>
+              <div class="filter-grid" style="grid-template-columns: 1fr 1fr;">
+                <div>
+                  <label class="field-label" x-text="authInfo.has_password ? 'New Password (optional)' : 'Password (min 8 chars)'"></label>
+                  <div class="input-group">
+                    <input :type="showAuthSecrets.next ? 'text' : 'password'" x-model="authForm.new_password" placeholder="Min 8 characters" autocomplete="new-password" />
+                    <button type="button" @click="showAuthSecrets.next = !showAuthSecrets.next" class="btn btn-sm" x-text="showAuthSecrets.next ? 'Hide' : 'Show'"></button>
+                  </div>
+                </div>
+                <div>
+                  <label class="field-label">Confirm Password</label>
+                  <input :type="showAuthSecrets.next ? 'text' : 'password'" x-model="authForm.confirm_password" placeholder="Re-enter password" autocomplete="new-password" />
+                </div>
+              </div>
+              <div class="input-hint">
+                Lockout recovery via host CLI: <span class="mono">docker exec -it -u madness madness /madness/controller.bash auth reset</span> (or <span class="mono">auth disable</span>).
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Source Authentication / Cookies -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Source Authentication (Cookies)</div>
+            <div class="panel-sub">Netscape-format cookies used by yt-dlp for authorized, age-restricted, and private media access</div>
+          </div>
+          <button @click="verifyCookie()" :disabled="checkingCookie" class="btn btn-sm">
+            <span x-show="checkingCookie" class="spinner"></span>
+            <span x-text="checkingCookie ? 'Verifying...' : '↻ Verify Cookie (Live)'"></span>
+          </button>
+        </div>
+        <div class="panel-pad">
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Cookie File Path <span class="mono setting-key">cookie_file</span></div>
+              <div class="setting-desc">
+                Container path to your exported Netscape <span class="mono">cookies.txt</span> file. Default is <span class="mono">/config/cookie.txt</span>. M.A.D.N.E.S.S. copies this to a temp file before running <span class="mono">yt-dlp</span> so the original is never modified.
+              </div>
+            </div>
+            <div>
+              <input type="text" class="mono" x-model="settingsForm.cookie_file" placeholder="/config/cookie.txt" />
+              <div class="input-hint" x-show="cookieInfo && cookieInfo.path && cookieInfo.path !== (settingsForm.cookie_file || '/config/cookie.txt')">
+                Path modified — click <strong>Verify Cookie (Live)</strong> to test it, then <strong>Save Settings</strong>.
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Cookie Health Status <span class="mono setting-key">read-only</span></div>
+              <div class="setting-desc">
+                Automatically checked from file format, auth token expiration dates, and live session verification.
+              </div>
+            </div>
+            <div>
+              <div class="status-strip">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+                  <span class="badge" :class="cookieBadgeClass(cookieInfo?.status)" x-text="cookieInfo?.status || 'unknown'"></span>
+                  <span style="font-size:12.5px;" x-text="cookieInfo?.message || 'Not checked yet.'"></span>
+                </div>
+                <span x-show="cookieInfo?.live_checked" class="badge badge-info" style="font-size:10.5px;">Live Verified</span>
+              </div>
+              <div class="input-hint mono" x-show="cookieInfo?.exists" style="margin-top:8px; display:flex; flex-wrap:wrap; gap:14px;">
+                <span>
+                  Expiration:
+                  <strong :class="cookieExpiryColor(cookieInfo)"
+                          x-text="cookieInfo?.earliest_expiry_at ? (cookieInfo.earliest_expiry_at + ' (' + cookieInfo.days_left + 'd)') : 'Session / N/A'"></strong>
+                </span>
+                <span>Auth tokens: <strong x-text="cookieInfo?.auth_count ?? 0"></strong></span>
+                <span x-show="(cookieInfo?.expired_count || 0) > 0" class="c-rose">
+                  Expired: <strong x-text="cookieInfo?.expired_count"></strong>
+                </span>
+                <span x-show="cookieInfo?.modified_at">Updated: <span x-text="cookieInfo?.modified_at"></span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Maintenance Mode & Integrity Checks -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Maintenance Mode &amp; Integrity Checks</div>
+            <div class="panel-sub">Pause indexing/downloads and run full disk verification, metadata/artwork refreshes, full Plex reconciliation &amp; log pruning</div>
+          </div>
+          <div class="btn-row">
+            <button @click="queueJob('maintenance')" :disabled="overview.maintenance_running || overview.maintenance_pending" class="btn btn-sm btn-cyan">
+              <span x-show="overview.maintenance_running || overview.maintenance_pending" class="spinner"></span>
+              <span x-text="overview.maintenance_running ? 'Maintenance Running...' : (overview.maintenance_pending ? 'Maintenance Queued' : 'Run Maintenance Now')"></span>
+            </button>
+          </div>
+        </div>
+        <div class="panel-pad">
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Maintenance Pause <span class="mono setting-key">maintenance_mode</span></div>
+              <div class="setting-desc">
+                While active, scheduled pipeline runs are skipped and indexing/download jobs wait in the queue. Automatically engaged during a maintenance run and released when it completes unless manually enabled here.
+              </div>
+            </div>
+            <div>
+              <div class="status-strip">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
+                  <input type="checkbox" x-model="settingsForm.maintenance_mode" />
+                  <span>Pause indexing and downloading</span>
+                </label>
+                <span class="badge"
+                      :class="(maintenanceInfo?.maintenance_running || maintenanceInfo?.maintenance_mode) ? 'badge-warn' : 'badge-ok'"
+                      x-text="maintenanceInfo?.maintenance_running ? 'Running' : (maintenanceInfo?.maintenance_mode ? (maintenanceInfo?.maintenance_auto_lock ? 'Paused (Auto)' : 'Paused (Manual)') : 'Normal')"></span>
+              </div>
+              <div class="input-hint mono" style="margin-top:8px;">
+                Last completed maintenance run: <strong x-text="maintenanceInfo?.maintenance_last_run_at || 'Never'"></strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Scheduled Maintenance Interval <span class="mono setting-key">maintenance_interval</span></div>
+              <div class="setting-desc">
+                How often (in seconds) the daemon automatically triggers a full maintenance cycle. Set to <span class="mono">0</span> to disable scheduled maintenance (manual runs still work).
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:280px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.maintenance_interval" placeholder="604800" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatSeconds(settingsForm.maintenance_interval)"></span>
+              </div>
+              <div class="input-hint">Default: 604800s (7d). Common: 86400 (1d), 604800 (7d), 2592000 (30d).</div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Preferred Maintenance Hour <span class="mono setting-key">maintenance_window_hour</span></div>
+              <div class="setting-desc">
+                Local container hour when scheduled maintenance should kick off once the interval has elapsed. Choose <strong>Any hour</strong> to run as soon as the interval expires.
+              </div>
+            </div>
+            <div style="max-width:280px;">
+              <select x-model="settingsForm.maintenance_window_hour">
+                <option value="">Any hour (run when interval elapses)</option>
+                <template x-for="h in Array.from({length: 24}, (_, i) => i)" :key="'hr-' + h">
+                  <option :value="String(h)" :selected="String(h) === String(settingsForm.maintenance_window_hour)" x-text="formatHour(h)"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Maintenance Tasks <span class="mono setting-key">verify_fix / update_metadata</span></div>
+              <div class="setting-desc">
+                Choose what each maintenance run executes before performing a full Plex sync (library scan, metadata push, rating key verification, watch status &amp; playlists) and log pruning.
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px; font-size:12.5px;">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input type="checkbox" x-model="settingsForm.maintenance_verify_fix" />
+                <span>Auto-fix disk &amp; DB mismatches during verification (<span class="mono">verifier.bash --fix</span> — adopts orphans, quarantines corrupt files, renames misnamed items)</span>
+              </label>
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input type="checkbox" x-model="settingsForm.maintenance_update_metadata" />
+                <span>Refresh upstream metadata &amp; artwork for all active channels, playlists, and downloaded videos (<span class="mono">updater.bash all</span>)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Database Log & Job Retention -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Database Log &amp; Job Retention</div>
+            <div class="panel-sub">Automatically prunes old MariaDB log lines and completed jobs daily and during maintenance (preserves media_history)</div>
+          </div>
+          <button @click="pruneLogsNow()" :disabled="pruningLogs" class="btn btn-sm btn-amber" title="Prune expired rows right now using the retention values below">
+            <span x-show="pruningLogs" class="spinner"></span>
+            <span x-text="pruningLogs ? 'Pruning...' : 'Prune Logs Now'"></span>
+          </button>
+        </div>
+        <div class="panel-pad">
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Current Database Usage <span class="mono setting-key">read-only</span></div>
+              <div class="setting-desc">
+                Live row counts and approximate InnoDB table sizes for <span class="mono">job_logs</span> and <span class="mono">jobs</span>. Pending and running jobs are never pruned.
+              </div>
+            </div>
+            <div>
+              <div class="status-strip">
+                <div class="mono" style="display:flex; flex-wrap:wrap; gap:18px; font-size:12.5px;">
+                  <span>
+                    job_logs: <strong class="c-indigo" x-text="(logStats?.job_logs_count ?? 0).toLocaleString()"></strong> rows
+                    <span class="c-muted" x-show="logStats" x-text="'(' + (logStats?.job_logs_mb ?? 0).toFixed(2) + ' MB)'"></span>
+                  </span>
+                  <span>
+                    jobs: <strong class="c-cyan" x-text="(logStats?.jobs_count ?? 0).toLocaleString()"></strong> rows
+                    <span class="c-muted" x-show="logStats" x-text="'(' + (logStats?.jobs_mb ?? 0).toFixed(2) + ' MB)'"></span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Granular Log Retention <span class="mono setting-key">log_retention_days</span></div>
+              <div class="setting-desc">
+                Number of days to keep detailed worker lines in <span class="mono">job_logs</span> while keeping the parent job summary rows intact. Set to <span class="mono">0</span> to keep forever.
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:280px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.log_retention_days" placeholder="14" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatDays(settingsForm.log_retention_days)"></span>
+              </div>
+              <div class="input-hint">Default: 14 days.</div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Job History Retention <span class="mono setting-key">job_retention_days</span></div>
+              <div class="setting-desc">
+                Number of days to keep finished job summary rows (<span class="mono">completed</span>, <span class="mono">failed</span>, <span class="mono">cancelled</span>) in the <span class="mono">jobs</span> table. Set to <span class="mono">0</span> to keep forever.
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:280px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.job_retention_days" placeholder="90" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatDays(settingsForm.job_retention_days)"></span>
+              </div>
+              <div class="input-hint">Default: 90 days.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Video Download Defaults (MKV Tracks & Subtitles) -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Video Download Defaults (MKV Tracks &amp; Subtitles)</div>
+            <div class="panel-sub">Applied to all sources that do not define their own audio track or subtitle overrides in Sources &amp; Rules</div>
+          </div>
+        </div>
+        <div class="panel-pad">
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Default MKV Audio Tracks <span class="mono setting-key">default_video_audio_langs</span></div>
+              <div class="setting-desc">
+                Controls which audio tracks are embedded into downloaded <span class="mono">.mkv</span> videos. Use <span class="mono">original</span> for the single native/default track (recommended — lowest storage and request count), <span class="mono">all</span> to embed every non-DRC language dub, or space-separated language codes (e.g. <span class="mono">en fr</span> or <span class="mono">original es</span>).
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:460px;">
+                <input type="text" class="mono" x-model="settingsForm.default_video_audio_langs" placeholder="original" />
+                <button type="button" @click="settingsForm.default_video_audio_langs = 'original'" class="btn btn-sm">original</button>
+                <button type="button" @click="settingsForm.default_video_audio_langs = 'all'" class="btn btn-sm">all</button>
+              </div>
+              <div class="input-hint">Standalone Plex Music audio downloads (<span class="mono">.opus</span>/<span class="mono">.mp3</span>) always use the single original track.</div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Default MKV Subtitles <span class="mono setting-key">default_subtitle_languages</span></div>
+              <div class="setting-desc">
+                Controls which creator-uploaded subtitles are embedded as SRT tracks in downloaded <span class="mono">.mkv</span> files (<span class="mono">live_chat</span> is always excluded). Use <span class="mono">all</span>, <span class="mono">none</span>, or space-separated language codes (e.g. <span class="mono">en es</span>).
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:460px;">
+                <input type="text" class="mono" x-model="settingsForm.default_subtitle_languages" placeholder="all" />
+                <button type="button" @click="settingsForm.default_subtitle_languages = 'all'" class="btn btn-sm">all</button>
+                <button type="button" @click="settingsForm.default_subtitle_languages = 'en'" class="btn btn-sm">en</button>
+                <button type="button" @click="settingsForm.default_subtitle_languages = 'none'" class="btn btn-sm">none</button>
+              </div>
+              <div class="input-hint">Default: <span class="mono">all</span> (embeds all creator-uploaded subtitles; regional variants match automatically for codes like <span class="mono">en</span>).</div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Auto-Generated Subtitle Fallback <span class="mono setting-key">default_subtitle_auto_fallback</span></div>
+              <div class="setting-desc">
+                When enabled, if a video is missing manual captions for a specifically requested language code (e.g. <span class="mono">en</span>), M.A.D.N.E.S.S. fetches and embeds auto-generated captions for that language. Automatically skipped when subtitles is set to <span class="mono">all</span> to prevent HTTP 429 rate-limiting.
+              </div>
+            </div>
+            <div>
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
+                <input type="checkbox" x-model="settingsForm.default_subtitle_auto_fallback" />
+                <span>Fallback to auto-generated captions for missing requested subtitle languages</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. General, Scheduling & Throttling -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">General, Scheduling &amp; Throttling</div>
+            <div class="panel-sub">Control log detail, background daemon intervals, and delays between upstream requests</div>
+          </div>
+        </div>
+        <div class="panel-pad">
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Output Verbosity <span class="mono setting-key">output_verbosity</span></div>
+              <div class="setting-desc">
+                Controls which log messages are written to the container console and saved in the MariaDB <span class="mono">job_logs</span> table. Each level includes all levels above it.
+              </div>
+            </div>
+            <div>
+              <select x-model="settingsForm.output_verbosity">
+                <option value="0">0 — Quiet (required messages only)</option>
+                <option value="1">1 — Error (errors only)</option>
+                <option value="2">2 — Warn (warnings &amp; errors)</option>
+                <option value="3">3 — Info (standard operational logs — recommended)</option>
+                <option value="4">4 — Verbose (detailed steps &amp; throttle pauses)</option>
+                <option value="5">5 — Debug (full diagnostic output)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Pipeline Schedule Interval <span class="mono setting-key">schedule_interval</span></div>
+              <div class="setting-desc">
+                How often (in seconds) the daemon runs the automated pipeline when at least one source is enabled. Idle steps are automatically skipped. Set to <span class="mono">0</span> to disable scheduled runs (manual UI/CLI jobs still work).
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:280px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.schedule_interval" placeholder="900" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatSeconds(settingsForm.schedule_interval)"></span>
+              </div>
+              <div class="input-hint">Default: 900s (15m). Common: 900 (15m), 1800 (30m), 3600 (1h).</div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Scheduled Run Jitter <span class="mono setting-key">cron_sleep</span></div>
+              <div class="setting-desc">
+                Maximum random delay (in seconds) applied before a scheduled pipeline run begins (skipped on initial container boot) to spread out polling and reduce burst traffic. Set to <span class="mono">0</span> for exact intervals.
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:280px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.cron_sleep" placeholder="900" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatSeconds(settingsForm.cron_sleep)"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">yt-dlp Auto-Update Interval <span class="mono setting-key">ytdlp_update_interval</span></div>
+              <div class="setting-desc">
+                How often (in seconds) the daemon checks for and installs new <span class="mono">yt-dlp</span> releases. Startup updates still run automatically on container boot. Set to <span class="mono">0</span> to disable scheduled updates.
+              </div>
+            </div>
+            <div>
+              <div class="input-group" style="max-width:280px;">
+                <input type="number" min="0" class="mono" x-model="settingsForm.ytdlp_update_interval" placeholder="14400" />
+                <span class="badge mono" style="display:flex; align-items:center;" x-text="formatSeconds(settingsForm.ytdlp_update_interval)"></span>
+              </div>
+              <div class="input-hint">Default: 14400s (4h).</div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">yt-dlp Request Throttle <span class="mono setting-key">throttle_min / throttle_max</span></div>
+              <div class="setting-desc">
+                Random sleep window (in seconds) paused between individual <span class="mono">yt-dlp</span> metadata and download calls to reduce rate-limiting and 429 errors. Set both to <span class="mono">0</span> to disable throttling.
+              </div>
+            </div>
+            <div>
+              <div class="filter-grid" style="max-width:420px; grid-template-columns: 1fr 1fr;">
+                <div>
+                  <label class="field-label">Min (seconds)</label>
+                  <input type="number" min="0" class="mono" x-model="settingsForm.throttle_min" placeholder="30" />
+                </div>
+                <div>
+                  <label class="field-label">Max (seconds)</label>
+                  <input type="number" min="0" class="mono" x-model="settingsForm.throttle_max" placeholder="120" />
+                </div>
+              </div>
+              <div class="input-hint c-rose" x-show="Number(settingsForm.throttle_min || 0) > Number(settingsForm.throttle_max || 0)">
+                Min throttle cannot be greater than Max throttle.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. Plex Media Server -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Plex Media Server</div>
+            <div class="panel-sub">Connection credentials and target libraries for metadata, watch-status, and playlist synchronization</div>
+          </div>
+          <button @click="discoverPlex()" :disabled="discoveringPlex" class="btn btn-sm btn-amber">
+            <span x-show="discoveringPlex" class="spinner"></span>
+            <span x-text="discoveringPlex ? 'Connecting...' : 'Test Connection &amp; Fetch Libraries'"></span>
+          </button>
+        </div>
+        <div class="panel-pad">
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Server Address <span class="mono setting-key">plex_scheme / host / port</span></div>
+              <div class="setting-desc">
+                Protocol, Docker container name / IP address, and port for your Plex Media Server (self-signed HTTPS certificates are accepted).
+              </div>
+            </div>
+            <div>
+              <div style="display:grid; grid-template-columns: 110px 1fr 100px; gap:8px;">
+                <div>
+                  <label class="field-label">Scheme</label>
+                  <select x-model="settingsForm.plex_scheme">
+                    <option value="http">http</option>
+                    <option value="https">https</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Host / IP</label>
+                  <input type="text" class="mono" x-model="settingsForm.plex_host" placeholder="plex" />
+                </div>
+                <div>
+                  <label class="field-label">Port</label>
+                  <input type="number" min="1" max="65535" class="mono" x-model="settingsForm.plex_port" placeholder="32400" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Plex Token <span class="mono setting-key">plex_token</span></div>
+              <div class="setting-desc">
+                Your <span class="mono">X-Plex-Token</span> authentication string. Leave blank to disable Plex syncing completely.
+              </div>
+            </div>
+            <div>
+              <div class="input-group">
+                <input :type="showSecrets.plex_token ? 'text' : 'password'" class="mono" x-model="settingsForm.plex_token" placeholder="Paste X-Plex-Token..." autocomplete="off" />
+                <button type="button" @click="showSecrets.plex_token = !showSecrets.plex_token" class="btn btn-sm" x-text="showSecrets.plex_token ? 'Hide' : 'Show'"></button>
+              </div>
+              <div x-show="plexDiscoverMsg" x-cloak class="inline-banner" :class="plexDiscoverOk ? 'ok' : 'err'" x-text="plexDiscoverMsg"></div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Machine Identifier <span class="mono setting-key">plex_machine_id</span></div>
+              <div class="setting-desc">
+                Unique server ID used for Plex playlist URIs and clickable <span class="mono">app.plex.tv</span> links in Media Library. Auto-populated when you click <strong>Test Connection &amp; Fetch Libraries</strong> (or on the next Plex sync).
+              </div>
+            </div>
+            <div>
+              <div class="input-group">
+                <input type="text" class="mono" x-model="settingsForm.plex_machine_id" readonly placeholder="Click 'Test Connection &amp; Fetch Libraries' above" />
+                <button type="button" x-show="settingsForm.plex_machine_id" @click="settingsForm.plex_machine_id = ''" class="btn btn-sm" title="Clear cached machine ID">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Video Library (TV Shows) <span class="mono setting-key">plex_video_library_id</span></div>
+              <div class="setting-desc">
+                Target Plex TV Show library section for archived channels and videos. Click <strong>Test Connection &amp; Fetch Libraries</strong> to choose by name.
+              </div>
+            </div>
+            <div>
+              <select x-model="settingsForm.plex_video_library_id">
+                <option value="">Auto-detect on next sync</option>
+                <template x-if="settingsForm.plex_video_library_id && !hasPlexLibrary(settingsForm.plex_video_library_id)">
+                  <option :value="String(settingsForm.plex_video_library_id)" selected x-text="'Saved ID: ' + settingsForm.plex_video_library_id + ' (fetch libraries to see name)'"></option>
+                </template>
+                <template x-for="lib in sortedPlexLibraries('show')" :key="'v-' + lib.key">
+                  <option :value="String(lib.key)" :selected="String(lib.key) === String(settingsForm.plex_video_library_id)" x-text="`[${lib.key}] ${lib.title} (${lib.type})`"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Audio Library (Music) <span class="mono setting-key">plex_audio_library_id</span></div>
+              <div class="setting-desc">
+                Target Plex Music library section for extracted audio albums (<span class="mono">opus</span> / <span class="mono">mp3</span>). Click <strong>Test Connection &amp; Fetch Libraries</strong> to choose by name.
+              </div>
+            </div>
+            <div>
+              <select x-model="settingsForm.plex_audio_library_id">
+                <option value="">Auto-detect on next sync</option>
+                <template x-if="settingsForm.plex_audio_library_id && !hasPlexLibrary(settingsForm.plex_audio_library_id)">
+                  <option :value="String(settingsForm.plex_audio_library_id)" selected x-text="'Saved ID: ' + settingsForm.plex_audio_library_id + ' (fetch libraries to see name)'"></option>
+                </template>
+                <template x-for="lib in sortedPlexLibraries('artist')" :key="'a-' + lib.key">
+                  <option :value="String(lib.key)" :selected="String(lib.key) === String(settingsForm.plex_audio_library_id)" x-text="`[${lib.key}] ${lib.title} (${lib.type})`"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8. Notifications (Discord & Telegram) -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Notifications (Discord &amp; Telegram)</div>
+            <div class="panel-sub">Send alerts when new media finishes downloading or when jobs/cookies fail — Test buttons use the unsaved values in the fields below</div>
+          </div>
+        </div>
+        <div class="panel-pad">
+          <div class="subsection-title" style="border-top:none; margin-top:0; padding-top:0;">Discord Webhooks</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Video Download Webhook <span class="mono setting-key">discord_webhook_video</span></div>
+              <div class="setting-desc">
+                Discord channel Webhook URL for newly downloaded videos (includes thumbnail image when available). Leave blank to disable.
+              </div>
+            </div>
+            <div>
+              <div class="input-group">
+                <input type="text" class="mono" x-model="settingsForm.discord_webhook_video" placeholder="https://discord.com/api/webhooks/..." />
+                <button type="button" @click="testNotification('discord', 'video')" :disabled="testingNotif['discord_video'] || !settingsForm.discord_webhook_video" class="btn btn-sm">
+                  <span x-show="testingNotif['discord_video']" class="spinner"></span>Test
+                </button>
+              </div>
+              <div x-show="notifResult['discord_video']" class="inline-msg" :class="notifResult['discord_video']?.ok ? 'c-emerald' : 'c-rose'" x-text="notifResult['discord_video']?.text"></div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Audio Download Webhook <span class="mono setting-key">discord_webhook_audio</span></div>
+              <div class="setting-desc">
+                Discord channel Webhook URL for newly downloaded audio albums. Leave blank to disable.
+              </div>
+            </div>
+            <div>
+              <div class="input-group">
+                <input type="text" class="mono" x-model="settingsForm.discord_webhook_audio" placeholder="https://discord.com/api/webhooks/..." />
+                <button type="button" @click="testNotification('discord', 'audio')" :disabled="testingNotif['discord_audio'] || !settingsForm.discord_webhook_audio" class="btn btn-sm">
+                  <span x-show="testingNotif['discord_audio']" class="spinner"></span>Test
+                </button>
+              </div>
+              <div x-show="notifResult['discord_audio']" class="inline-msg" :class="notifResult['discord_audio']?.ok ? 'c-emerald' : 'c-rose'" x-text="notifResult['discord_audio']?.text"></div>
+            </div>
+          </div>
+
+          <div class="subsection-title">Telegram Bot</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Bot Token <span class="mono setting-key">telegram_bot_id</span></div>
+              <div class="setting-desc">
+                Bot API token generated by <span class="mono">@BotFather</span> (format: <span class="mono">123456789:ABCdef...</span>). Shared across all Telegram chat targets below.
+              </div>
+            </div>
+            <div>
+              <div class="input-group">
+                <input :type="showSecrets.telegram_bot_id ? 'text' : 'password'" class="mono" x-model="settingsForm.telegram_bot_id" placeholder="123456789:ABCdef..." autocomplete="off" />
+                <button type="button" @click="showSecrets.telegram_bot_id = !showSecrets.telegram_bot_id" class="btn btn-sm" x-text="showSecrets.telegram_bot_id ? 'Hide' : 'Show'"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Video Chat / Thread ID <span class="mono setting-key">telegram_channel_video</span></div>
+              <div class="setting-desc">
+                Telegram Chat or Channel ID for video download alerts (e.g. <span class="mono">-1001234567890</span>). For forum topics, append <span class="mono">&amp;message_thread_id=123</span>.
+              </div>
+            </div>
+            <div>
+              <div class="input-group">
+                <input type="text" class="mono" x-model="settingsForm.telegram_channel_video" placeholder="-1001234567890" />
+                <button type="button" @click="testNotification('telegram', 'video')" :disabled="testingNotif['telegram_video'] || !settingsForm.telegram_bot_id || !settingsForm.telegram_channel_video" class="btn btn-sm">
+                  <span x-show="testingNotif['telegram_video']" class="spinner"></span>Test
+                </button>
+              </div>
+              <div x-show="notifResult['telegram_video']" class="inline-msg" :class="notifResult['telegram_video']?.ok ? 'c-emerald' : 'c-rose'" x-text="notifResult['telegram_video']?.text"></div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Audio Chat / Thread ID <span class="mono setting-key">telegram_channel_audio</span></div>
+              <div class="setting-desc">
+                Telegram Chat or Channel ID for audio album download alerts. Leave blank to disable.
+              </div>
+            </div>
+            <div>
+              <div class="input-group">
+                <input type="text" class="mono" x-model="settingsForm.telegram_channel_audio" placeholder="-1001234567890" />
+                <button type="button" @click="testNotification('telegram', 'audio')" :disabled="testingNotif['telegram_audio'] || !settingsForm.telegram_bot_id || !settingsForm.telegram_channel_audio" class="btn btn-sm">
+                  <span x-show="testingNotif['telegram_audio']" class="spinner"></span>Test
+                </button>
+              </div>
+              <div x-show="notifResult['telegram_audio']" class="inline-msg" :class="notifResult['telegram_audio']?.ok ? 'c-emerald' : 'c-rose'" x-text="notifResult['telegram_audio']?.text"></div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Error Notifications <span class="mono setting-key">telegram_error_enabled / channel</span></div>
+              <div class="setting-desc">
+                When enabled, failed background jobs and expired/revoked authentication cookie errors are sent to the specified Telegram Chat ID.
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
+                <input type="checkbox" x-model="settingsForm.telegram_error_enabled" />
+                <span>Enable Telegram error alerts</span>
+              </label>
+              <div class="input-group" :style="settingsForm.telegram_error_enabled ? '' : 'opacity:0.65;'">
+                <input type="text" class="mono" x-model="settingsForm.telegram_error_channel" placeholder="-1001234567890" />
+                <button type="button" @click="testNotification('telegram', 'error')" :disabled="testingNotif['telegram_error'] || !settingsForm.telegram_bot_id || !settingsForm.telegram_error_channel" class="btn btn-sm">
+                  <span x-show="testingNotif['telegram_error']" class="spinner"></span>Test
+                </button>
+              </div>
+              <div x-show="notifResult['telegram_error']" class="inline-msg" :class="notifResult['telegram_error']?.ok ? 'c-emerald' : 'c-rose'" x-text="notifResult['telegram_error']?.text"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 9. Any extra custom DB keys -->
+      <div x-show="extraSettings.length > 0" x-cloak class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Additional Settings</div>
+            <div class="panel-sub">Other custom keys found in the MariaDB settings table</div>
+          </div>
+        </div>
+        <div class="panel-pad">
+          <template x-for="s in extraSettings" :key="s.setting_key">
+            <div class="setting-row">
+              <div>
+                <div class="setting-name mono c-indigo" x-text="s.setting_key"></div>
+                <div class="setting-desc" x-text="s.description || 'Custom setting'"></div>
+              </div>
+              <div>
+                <input type="text" class="mono" x-model="s.setting_value" />
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end;">
+        <button @click="saveSettings()" :disabled="savingSettings" class="btn btn-primary">
+          <span x-show="savingSettings" class="spinner"></span>
+          <span x-text="savingSettings ? 'Saving...' : 'Save Settings'"></span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Add / Edit Source Modal -->
+  <div x-show="sourceModalOpen" x-cloak class="modal-backdrop">
+    <div class="modal-card stack">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="panel-title" x-text="sourceForm.source_id ? ('Edit Source #' + sourceForm.source_id) : 'Add Source'"></div>
+        <button @click="if (!savingSource) sourceModalOpen = false" :disabled="savingSource" class="btn btn-sm">✕</button>
+      </div>
+      <div>
+        <label class="field-label">Display Name</label>
+        <input type="text" x-model="sourceForm.name" />
+      </div>
+      <div>
+        <label class="field-label">Source URL (Channel, @Handle, Playlist, or Video)</label>
+        <input type="text" class="mono" x-model="sourceForm.source_url" />
+      </div>
+      <div class="filter-grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
+        <div>
+          <label class="field-label">Video Resolution</label>
+          <select x-model="sourceForm.video_resolution">
+            <option value="original">original</option>
+            <option value="4320">4320p (8K)</option>
+            <option value="2160">2160p (4K)</option>
+            <option value="1440">1440p (2K)</option>
+            <option value="1080">1080p</option>
+            <option value="720">720p</option>
+            <option value="480">480p</option>
+            <option value="360">360p</option>
+            <option value="240">240p</option>
+            <option value="144">144p</option>
+            <option value="import">import (local only)</option>
+            <option value="none">none (Audio Only)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Standalone Audio</label>
+          <select x-model="sourceForm.audio_format">
+            <option value="">Disabled</option>
+            <option value="opus">opus</option>
+            <option value="mp3">mp3</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Max Videos</label>
+          <input type="number" min="0" class="mono" x-model="sourceForm.max_videos" placeholder="Unlimited" />
+        </div>
+      </div>
+
+      <div class="filter-grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));">
+        <div>
+          <label class="field-label">MKV Audio Tracks</label>
+          <input type="text" class="mono" x-model="sourceForm.video_audio_langs" placeholder="Global default" />
+          <div class="input-hint">Blank = inherit. <span class="mono">original</span>, <span class="mono">all</span>, or codes (<span class="mono">en fr</span>)</div>
+        </div>
+        <div>
+          <label class="field-label">MKV Subtitles</label>
+          <input type="text" class="mono" x-model="sourceForm.subtitle_languages" placeholder="Global default" />
+          <div class="input-hint">Blank = inherit. <span class="mono">none</span>, <span class="mono">all</span>, or codes (<span class="mono">en es</span>)</div>
+        </div>
+        <div>
+          <label class="field-label">Auto-Sub Fallback</label>
+          <select x-model="sourceForm.subtitle_auto_fallback">
+            <option value="inherit">Global default</option>
+            <option value="1">Enabled (missing codes)</option>
+            <option value="0">Disabled (manual only)</option>
+          </select>
+          <div class="input-hint">Skipped when subs = <span class="mono">all</span></div>
+        </div>
+      </div>
+
+      <div class="sb-section">
+        <div class="sb-section-header">
+          <div class="setting-name" style="font-size:12.5px;">SponsorBlock</div>
+          <span class="input-hint" style="margin-top:0;">Comma-separated categories; prefix <span class="mono">-</span> to exclude (e.g. <span class="mono">all,-music_offtopic</span>)</span>
+        </div>
+
+        <div>
+          <div class="sb-grid">
+            <div>
+              <label class="field-label">Video Mode</label>
+              <select x-model="sourceForm.sb_video_mode" @change="if (sourceForm.sb_video_mode === 'disable') sourceForm.sb_video_required = false">
+                <option value="disable">Disabled</option>
+                <option value="mark">Mark as chapters</option>
+                <option value="remove">Remove segments</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Video Categories</label>
+              <div class="input-group">
+                <input type="text" class="mono" x-model="sourceForm.sb_video_flags" :disabled="sourceForm.sb_video_mode === 'disable'" placeholder="all" />
+                <button type="button" @click="sourceForm.sb_video_flags = 'all'" :disabled="sourceForm.sb_video_mode === 'disable'" class="btn btn-sm">all</button>
+                <button type="button" @click="sourceForm.sb_video_flags = 'default'" :disabled="sourceForm.sb_video_mode === 'disable'" class="btn btn-sm">default</button>
+                <button type="button" @click="sourceForm.sb_video_flags = 'sponsor'" :disabled="sourceForm.sb_video_mode === 'disable'" class="btn btn-sm">sponsor</button>
+              </div>
+            </div>
+          </div>
+          <label class="sb-check" :style="sourceForm.sb_video_mode === 'disable' ? 'opacity:0.5; cursor:not-allowed;' : ''">
+            <input type="checkbox" x-model="sourceForm.sb_video_required" :disabled="sourceForm.sb_video_mode === 'disable'" />
+            <span>Require segments for video (holds in <span class="mono">sb_wait</span> up to 14 days)</span>
+          </label>
+        </div>
+
+        <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+          <div class="sb-grid">
+            <div>
+              <label class="field-label">Audio Mode</label>
+              <select x-model="sourceForm.sb_audio_mode" @change="if (sourceForm.sb_audio_mode === 'disable') sourceForm.sb_audio_required = false">
+                <option value="disable">Disabled</option>
+                <option value="remove">Remove segments</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Audio Categories</label>
+              <div class="input-group">
+                <input type="text" class="mono" x-model="sourceForm.sb_audio_flags" :disabled="sourceForm.sb_audio_mode === 'disable'" placeholder="all" />
+                <button type="button" @click="sourceForm.sb_audio_flags = 'all'" :disabled="sourceForm.sb_audio_mode === 'disable'" class="btn btn-sm">all</button>
+                <button type="button" @click="sourceForm.sb_audio_flags = 'default'" :disabled="sourceForm.sb_audio_mode === 'disable'" class="btn btn-sm">default</button>
+                <button type="button" @click="sourceForm.sb_audio_flags = 'music_offtopic'" :disabled="sourceForm.sb_audio_mode === 'disable'" class="btn btn-sm">music_offtopic</button>
+              </div>
+            </div>
+          </div>
+          <label class="sb-check" :style="sourceForm.sb_audio_mode === 'disable' ? 'opacity:0.5; cursor:not-allowed;' : ''">
+            <input type="checkbox" x-model="sourceForm.sb_audio_required" :disabled="sourceForm.sb_audio_mode === 'disable'" />
+            <span>Require segments for audio (holds in <span class="mono">sb_wait</span> up to 14 days)</span>
+          </label>
+          <div x-show="!sourceForm.audio_format && sourceForm.sb_audio_mode !== 'disable'" class="input-hint c-amber">
+            Standalone Audio is currently disabled — Audio SponsorBlock only applies when opus or mp3 is selected.
+          </div>
+        </div>
+
+        <div class="input-hint" style="margin-top:8px;">
+          Categories: <span class="mono">sponsor</span>, <span class="mono">intro</span>, <span class="mono">outro</span>, <span class="mono">selfpromo</span>, <span class="mono">preview</span>, <span class="mono">filler</span>, <span class="mono">interaction</span>, <span class="mono">music_offtopic</span>. Blank resets to <span class="mono">all</span>.
+        </div>
+      </div>
+
+      <div class="filter-grid">
+        <div>
+          <label class="field-label">Include Regex</label>
+          <input type="text" class="mono" x-model="sourceForm.regex_include" />
+        </div>
+        <div>
+          <label class="field-label">Exclude Regex</label>
+          <input type="text" class="mono" x-model="sourceForm.regex_exclude" />
+        </div>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:16px; font-size:12.5px;">
+        <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" x-model="sourceForm.reverse_playlist" /> Reverse Playlist</label>
+        <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" x-model="sourceForm.allow_shorts" /> Include Shorts</label>
+        <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" x-model="sourceForm.allow_live" /> Include Live</label>
+        <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" x-model="sourceForm.mark_watched" /> Mark Watched</label>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button @click="sourceModalOpen = false" :disabled="savingSource" class="btn">Cancel</button>
+        <button @click="saveSource()" :disabled="savingSource" class="btn btn-primary">
+          <span x-show="savingSource" class="spinner"></span>
+          <span x-text="savingSource ? 'Saving...' : 'Save Source'"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KNOWN_SETTING_KEYS = new Set([
+      'setup_completed', 'auth_enabled', 'auth_username', 'auth_password_hash', 'auth_secret_key',
+      'cookie_file', 'cookie_status', 'cookie_expiry_warn_last', 'pruner_rules_hash',
+      'output_verbosity', 'schedule_interval', 'cron_sleep', 'ytdlp_update_interval',
+      'log_retention_days', 'job_retention_days',
+      'throttle_min', 'throttle_max',
+      'default_video_audio_langs', 'default_subtitle_languages', 'default_subtitle_auto_fallback',
+      'maintenance_mode', 'maintenance_interval', 'maintenance_window_hour',
+      'maintenance_verify_fix', 'maintenance_update_metadata', 'maintenance_last_run',
+      'maintenance_auto_lock',
+      'plex_scheme', 'plex_host', 'plex_port', 'plex_token',
+      'plex_machine_id', 'plex_video_library_id', 'plex_audio_library_id',
+      'discord_webhook_video', 'discord_webhook_audio',
+      'telegram_bot_id', 'telegram_channel_video', 'telegram_channel_audio',
+      'telegram_error_enabled', 'telegram_error_channel',
+    ]);
+
+    function madnessApp() {
+      return {
+        tab: 'overview',
+        toast: '',
+        toastIsError: false,
+        _toastTimer: null,
+        overview: {},
+        updatingYtdlp: false,
+        togglingMaintenance: false,
+        sources: [],
+        busySourceMeta: {},
+        mediaItems: [],
+        mediaTotal: 0,
+        mediaPages: 1,
+        mediaChannels: [],
+        mediaSources: [],
+        plexMachineId: '',
+        busyMedia: {},
+        mediaFilter: {
+          q: '', source_id: '', channel_id: '', media_type: '', video_status: '',
+          audio_status: '', limit: '100', page: 1, sort: 'published', dir: 'desc'
+        },
+        activeLogJobId: null,
+        activeJob: null,
+        jobsList: [],
+        jobLogs: [],
+        historyItems: [],
+        historyFilter: { file_id: '', field: '' },
+        loadingHistory: false,
+        previewSource: null,
+        previewError: '',
+        previewForm: { regex_include: '', regex_exclude: '', max_videos: 0, only_keep: false },
+        previewData: { items: [], total_catalog: 0, total_keep: 0, total_matched: 0, truncated: false },
+        sourceModalOpen: false,
+        savingSource: false,
+        sourceForm: {},
+
+        // Auth state
+        authInfo: { enabled: false, username: '', has_password: false },
+        authForm: { enabled: false, username: 'admin', current_password: '', new_password: '', confirm_password: '' },
+        savingAuth: false,
+        showAuthSecrets: { current: false, next: false },
+        authMsg: '',
+        authOk: false,
+
+        // Settings state
+        settingsForm: {
+          cookie_file: '/config/cookie.txt',
+          output_verbosity: '3',
+          schedule_interval: '900',
+          cron_sleep: '900',
+          ytdlp_update_interval: '14400',
+          log_retention_days: '14',
+          job_retention_days: '90',
+          throttle_min: '30',
+          throttle_max: '120',
+          default_video_audio_langs: 'original',
+          default_subtitle_languages: 'all',
+          default_subtitle_auto_fallback: false,
+          maintenance_mode: false,
+          maintenance_interval: '604800',
+          maintenance_window_hour: '3',
+          maintenance_verify_fix: true,
+          maintenance_update_metadata: true,
+          plex_scheme: 'https',
+          plex_host: 'plex',
+          plex_port: '32400',
+          plex_token: '',
+          plex_machine_id: '',
+          plex_video_library_id: '',
+          plex_audio_library_id: '',
+          discord_webhook_video: '',
+          discord_webhook_audio: '',
+          telegram_bot_id: '',
+          telegram_channel_video: '',
+          telegram_channel_audio: '',
+          telegram_error_enabled: false,
+          telegram_error_channel: '',
+        },
+        extraSettings: [],
+        cookieInfo: null,
+        maintenanceInfo: null,
+        logStats: null,
+        pruningLogs: false,
+        checkingCookie: false,
+        savingSettings: false,
+        showSecrets: { plex_token: false, telegram_bot_id: false },
+        plexLibraries: [],
+        discoveringPlex: false,
+        plexDiscoverMsg: '',
+        plexDiscoverOk: false,
+        testingNotif: {},
+        notifResult: {},
+
+        init() {
+          this.loadOverview();
+          setInterval(() => {
+            if (this.tab === 'overview') this.loadOverview();
+            if (this.tab === 'jobs') {
+              this.loadJobsList();
+              if (this.activeLogJobId) this.loadJobLogs(this.activeLogJobId);
+            }
+          }, 5000);
+        },
+
+        handleGateRedirect(res, data = null) {
+          if (res.status === 401) {
+            window.location.href = madnessUrl('/login');
+            return true;
+          }
+          if (res.status === 503 && data && data.setup_required) {
+            window.location.href = madnessUrl('/setup');
+            return true;
+          }
+          return false;
+        },
+
+        showToast(msg, isError = false) {
+          this.toast = msg;
+          this.toastIsError = isError;
+          if (this._toastTimer) clearTimeout(this._toastTimer);
+          this._toastTimer = setTimeout(() => { this.toast = ''; }, isError ? 5000 : 3800);
+        },
+
+        switchTab(t) {
+          this.tab = t;
+          if (t === 'overview') this.loadOverview();
+          if (t === 'sources') this.loadSources();
+          if (t === 'media') this.loadMedia();
+          if (t === 'jobs') {
+            this.loadJobsList();
+            if (this.activeLogJobId) this.loadJobLogs(this.activeLogJobId);
+          }
+          if (t === 'history') this.loadHistory();
+          if (t === 'settings') this.loadSettings();
+        },
+
+        async logout() {
+          try {
+            const res = await fetch('/api/auth/logout', { method: 'POST' });
+            const data = await res.json().catch(() => ({}));
+            window.location.href = madnessUrl(data.redirect || '/login');
+          } catch (_) {
+            window.location.href = madnessUrl('/logout');
+          }
+        },
+
+        plexItemUrl(rk) {
+          if (!rk || !this.plexMachineId) return '';
+          return `https://app.plex.tv/desktop/#!/server/${encodeURIComponent(this.plexMachineId)}/details?key=${encodeURIComponent('/library/metadata/' + rk)}`;
+        },
+
+        cookieBadgeClass(stat) {
+          if (stat === 'valid') return 'badge-ok';
+          if (['expired', 'revoked', 'invalid_format', 'unreadable'].includes(stat)) return 'badge-err';
+          return 'badge-warn';
+        },
+
+        cookieExpiryColor(info) {
+          if (!info || info.days_left === null || info.days_left === undefined) return '';
+          if (info.days_left <= 0) return 'c-rose';
+          if (info.days_left <= 14) return 'c-amber';
+          return 'c-emerald';
+        },
+
+        formatSeconds(val) {
+          const n = parseInt(val, 10);
+          if (isNaN(n) || n < 0) return '—';
+          if (n === 0) return 'disabled';
+          if (n < 60) return `${n}s`;
+          const d = Math.floor(n / 86400);
+          const h = Math.floor((n % 86400) / 3600);
+          const m = Math.floor((n % 3600) / 60);
+          const s = n % 60;
+          const parts = [];
+          if (d) parts.push(`${d}d`);
+          if (h) parts.push(`${h}h`);
+          if (m) parts.push(`${m}m`);
+          if (s) parts.push(`${s}s`);
+          return parts.join(' ');
+        },
+
+        formatDays(val) {
+          const n = parseInt(val, 10);
+          if (isNaN(n) || n < 0) return '—';
+          if (n === 0) return 'keep forever';
+          return n === 1 ? '1 day' : `${n} days`;
+        },
+
+        formatHour(h) {
+          const pad = String(h).padStart(2, '0');
+          const period = h < 12 ? 'AM' : 'PM';
+          const h12 = h % 12 === 0 ? 12 : h % 12;
+          return `${pad}:00 (${h12}:00 ${period})`;
+        },
+
+        async loadOverview() {
+          const res = await fetch('/api/overview');
+          const data = await res.json().catch(() => ({}));
+          if (this.handleGateRedirect(res, data)) return;
+          this.overview = data;
+        },
+
+        async toggleMaintenance(forceEnabled = null) {
+          if (this.togglingMaintenance) return;
+          this.togglingMaintenance = true;
+          try {
+            const body = forceEnabled === null ? {} : { enabled: Boolean(forceEnabled) };
+            const res = await fetch('/api/maintenance/toggle', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              this.overview = {
+                ...this.overview,
+                maintenance_mode: data.maintenance_mode,
+                maintenance_auto_lock: data.maintenance_auto_lock,
+                maintenance_running: data.maintenance_running,
+                maintenance_pending: data.maintenance_pending,
+                maintenance_last_run_at: data.maintenance_last_run_at,
+              };
+              this.maintenanceInfo = {
+                ...(this.maintenanceInfo || {}),
+                maintenance_mode: data.maintenance_mode,
+                maintenance_auto_lock: data.maintenance_auto_lock,
+                maintenance_running: data.maintenance_running,
+                maintenance_pending: data.maintenance_pending,
+                maintenance_last_run_at: data.maintenance_last_run_at,
+              };
+              this.settingsForm.maintenance_mode = Boolean(data.maintenance_mode);
+              this.showToast(
+                data.maintenance_mode
+                  ? 'Maintenance mode enabled — indexing & downloads paused.'
+                  : 'Maintenance mode disabled — normal operations resumed.'
+              );
+            } else {
+              this.showToast(data.error || 'Failed to toggle maintenance mode', true);
+            }
+          } catch (err) {
+            this.showToast('Failed to toggle maintenance mode: ' + (err.message || 'Network error'), true);
+          } finally {
+            this.togglingMaintenance = false;
+          }
+        },
+
+        async pruneLogsNow() {
+          if (this.pruningLogs) return;
+          this.pruningLogs = true;
+          try {
+            const res = await fetch('/api/logs/prune', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                log_retention_days: this.settingsForm.log_retention_days,
+                job_retention_days: this.settingsForm.job_retention_days,
+              })
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              if (data.log_stats) this.logStats = data.log_stats;
+              if (data.disabled) {
+                this.showToast('Log and job pruning are both set to 0 (keep forever).', true);
+              } else {
+                this.showToast(`Pruned ${data.pruned_logs.toLocaleString()} log row(s) and ${data.pruned_jobs.toLocaleString()} finished job(s).`);
+                if (data.pruned_jobs > 0) this.loadOverview();
+              }
+            } else {
+              this.showToast(data.error || 'Failed to prune logs', true);
+            }
+          } catch (err) {
+            this.showToast('Failed to prune logs: ' + (err.message || 'Network error'), true);
+          } finally {
+            this.pruningLogs = false;
+          }
+        },
+
+        async updateYtdlp() {
+          if (this.updatingYtdlp) return;
+          this.updatingYtdlp = true;
+          try {
+            const res = await fetch('/api/ytdlp/update', { method: 'POST' });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status} ${res.statusText}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              this.overview = { ...this.overview, ytdlp_version: data.after };
+              this.showToast(data.updated ? `yt-dlp updated: ${data.before} → ${data.after}` : `yt-dlp is up to date (${data.after})`);
+            } else {
+              this.showToast(`yt-dlp update failed: ${data.error || 'Unknown error'}`, true);
+            }
+          } catch (err) {
+            this.showToast(`yt-dlp update failed: ${err.message || 'Network error'}`, true);
+          } finally {
+            this.updatingYtdlp = false;
+          }
+        },
+
+        async loadSources() {
+          const res = await fetch('/api/sources');
+          const data = await res.json().catch(() => ({}));
+          if (this.handleGateRedirect(res, data)) return;
+          this.sources = data.sources || [];
+        },
+
+        async toggleSource(id) {
+          const res = await fetch(`/api/sources/${id}/toggle`, { method: 'POST' });
+          if (this.handleGateRedirect(res)) return;
+          this.loadSources();
+        },
+
+        async deleteSource(s) {
+          if (!confirm(`Delete source #${s.source_id} "${s.name}"?\n\nThis removes the tracking rule from MariaDB. Already-downloaded files on disk are NOT deleted.`)) return;
+          try {
+            const res = await fetch(`/api/sources/${s.source_id}`, { method: 'DELETE' });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              if (this.previewSource && this.previewSource.source_id === s.source_id) {
+                this.previewSource = null;
+                this.previewError = '';
+              }
+              this.showToast(`Deleted source "${s.name}".`);
+              this.loadSources();
+              this.loadOverview();
+            } else {
+              this.showToast(data.error || 'Failed to delete source', true);
+            }
+          } catch (err) {
+            this.showToast('Failed to delete source: ' + (err.message || 'Network error'), true);
+          }
+        },
+
+        async refreshSourceMetadata(s) {
+          if (this.busySourceMeta[s.source_id]) return;
+          this.busySourceMeta = { ...this.busySourceMeta, [s.source_id]: true };
+          try {
+            const res = await fetch(`/api/sources/${s.source_id}/refresh-metadata`, { method: 'POST' });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              this.showToast(
+                data.already_queued
+                  ? `Metadata refresh for "${s.name}" is already ${data.status} (Job #${data.job_id})`
+                  : `Queued metadata refresh for "${s.name}" (Job #${data.job_id})`
+              );
+              this.loadOverview();
+            } else {
+              this.showToast(data.error || 'Failed to queue metadata refresh', true);
+            }
+          } catch (err) {
+            this.showToast('Failed to queue metadata refresh: ' + (err.message || 'Network error'), true);
+          } finally {
+            const next = { ...this.busySourceMeta };
+            delete next[s.source_id];
+            this.busySourceMeta = next;
+          }
+        },
+
+        openSourceModal(s = null) {
+          this.savingSource = false;
+          this.sourceForm = s ? {
+            ...s,
+            audio_format: s.audio_format || '',
+            video_audio_langs: s.video_audio_langs || '',
+            subtitle_languages: s.subtitle_languages || '',
+            subtitle_auto_fallback: (s.subtitle_auto_fallback === null || s.subtitle_auto_fallback === undefined)
+              ? 'inherit'
+              : (Number(s.subtitle_auto_fallback) === 1 ? '1' : '0'),
+            sb_video_mode: s.sb_video_mode || 'disable',
+            sb_video_required: ['1', 'true'].includes(String(s.sb_video_required ?? '0').toLowerCase()),
+            sb_video_flags: s.sb_video_flags || 'all',
+            sb_audio_mode: s.sb_audio_mode || 'disable',
+            sb_audio_required: ['1', 'true'].includes(String(s.sb_audio_required ?? '0').toLowerCase()),
+            sb_audio_flags: s.sb_audio_flags || 'all',
+            max_videos: s.max_videos ?? '',
+            regex_include: s.regex_include || '',
+            regex_exclude: s.regex_exclude || '',
+            reverse_playlist: Boolean(s.reverse_playlist),
+            allow_shorts: Boolean(s.allow_shorts),
+            allow_live: Boolean(s.allow_live),
+            mark_watched: Boolean(s.mark_watched),
+          } : {
+            name: '', source_url: '', video_resolution: 'original', audio_format: '',
+            video_audio_langs: '', subtitle_languages: '', subtitle_auto_fallback: 'inherit',
+            sb_video_mode: 'disable', sb_video_required: false, sb_video_flags: 'all',
+            sb_audio_mode: 'disable', sb_audio_required: false, sb_audio_flags: 'all',
+            max_videos: '', regex_include: '', regex_exclude: '',
+            reverse_playlist: false, allow_shorts: false, allow_live: false, mark_watched: false
+          };
+          this.sourceModalOpen = true;
+        },
+
+        async saveSource() {
+          if (this.savingSource) return;
+          const rawMax = String(this.sourceForm.max_videos ?? '').trim();
+          if (rawMax !== '' && !/^\d+$/.test(rawMax)) {
+            alert('Max Videos must be a non-negative integer (or blank for unlimited).');
+            return;
+          }
+          this.savingSource = true;
+          try {
+            const res = await fetch('/api/sources', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(this.sourceForm)
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status} ${res.statusText}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              this.sourceModalOpen = false;
+              const relV = Number(data.released_sb_wait_video || 0);
+              const relA = Number(data.released_sb_wait_audio || 0);
+              const relNote = (relV + relA > 0) ? ` (released ${relV}v/${relA}a from sb_wait)` : '';
+              this.showToast(`Source saved!${relNote}`);
+              this.loadSources();
+            } else {
+              alert(data.error || 'Failed to save source');
+            }
+          } catch (err) {
+            alert('Failed to save source: ' + (err.message || 'Network error'));
+          } finally {
+            this.savingSource = false;
+          }
+        },
+
+        openPreview(s) {
+          this.previewSource = s;
+          this.previewForm = {
+            regex_include: s.regex_include || '',
+            regex_exclude: s.regex_exclude || '',
+            max_videos: s.max_videos || 0,
+            only_keep: false
+          };
+          this.runPreview();
+        },
+
+        async runPreview() {
+          if (!this.previewSource) return;
+          this.previewError = '';
+          try {
+            const res = await fetch(`/api/sources/${this.previewSource.source_id}/preview`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(this.previewForm)
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              this.previewData = data;
+            } else {
+              this.previewError = data.error || 'Preview failed.';
+              this.previewData = { items: [], total_catalog: this.previewData.total_catalog || 0, total_keep: 0, total_matched: 0, truncated: false };
+            }
+          } catch (err) {
+            this.previewError = 'Network error: ' + (err.message || 'Could not reach server');
+          }
+        },
+
+        formatMediaType(t) {
+          const labels = {
+            video: 'Video',
+            short: 'Short',
+            live: 'Live',
+            waslive: 'Live Broadcast',
+            members_only: 'Members',
+            hidden_broadcast: 'Hidden Live',
+            normal_private: 'Private',
+            short_private: 'Short (Private)',
+            video_age_gated: 'Video (Age-gated)',
+            short_age_gated: 'Short (Age-gated)',
+          };
+          return labels[t] || t || 'Video';
+        },
+
+        mediaTypeBadgeClass(t) {
+          if (t === 'short' || t === 'short_private' || t === 'short_age_gated') return 'badge-purple';
+          if (t === 'live') return 'badge-err';
+          if (t === 'waslive') return 'badge-cyan';
+          if (['members_only', 'hidden_broadcast', 'normal_private', 'video_age_gated'].includes(t)) return 'badge-warn';
+          return '';
+        },
+
+        statusBadgeClass(stat, isAudio = false) {
+          if (stat === 'downloaded') return isAudio ? 'badge-info' : 'badge-ok';
+          if (['queued', 'processing', 'waiting', 'sb_wait'].includes(stat)) return 'badge-warn';
+          if (stat === 'failed') return 'badge-err';
+          return '';
+        },
+
+        sortIndicator(col) {
+          if (this.mediaFilter.sort !== col) return '⇅';
+          return this.mediaFilter.dir === 'asc' ? '▲' : '▼';
+        },
+
+        resetAndLoadMedia() {
+          this.mediaFilter.page = 1;
+          this.loadMedia();
+        },
+
+        mediaRangeLabel() {
+          if (!this.mediaTotal || !this.mediaItems.length) return '0';
+          const lim = Number(this.mediaFilter.limit) || 100;
+          const start = ((Number(this.mediaFilter.page) || 1) - 1) * lim + 1;
+          const end = start + this.mediaItems.length - 1;
+          return `${start}–${end}`;
+        },
+
+        goMediaPage(p) {
+          const target = Math.max(1, Math.min(Number(p) || 1, this.mediaPages || 1));
+          if (target === Number(this.mediaFilter.page)) return;
+          this.mediaFilter.page = target;
+          this.loadMedia();
+        },
+
+        sortMedia(col) {
+          if (this.mediaFilter.sort === col) {
+            this.mediaFilter.dir = this.mediaFilter.dir === 'asc' ? 'desc' : 'asc';
+          } else {
+            this.mediaFilter.sort = col;
+            this.mediaFilter.dir = ['published', 'episode', 'plex_rk'].includes(col) ? 'desc' : 'asc';
+          }
+          this.mediaFilter.page = 1;
+          this.loadMedia();
+        },
+
+        hasMediaFilters() {
+          const f = this.mediaFilter;
+          return Boolean(f.q || f.source_id || f.channel_id || f.media_type || f.video_status || f.audio_status);
+        },
+
+        clearMediaFilters() {
+          this.mediaFilter = {
+            ...this.mediaFilter,
+            q: '', source_id: '', channel_id: '', media_type: '', video_status: '', audio_status: '', page: 1
+          };
+          this.loadMedia();
+        },
+
+        viewSourceMedia(sourceId, videoStatus = '', audioStatus = '') {
+          if (this.sources.length) this.mediaSources = this.sources;
+          this.mediaFilter = {
+            ...this.mediaFilter,
+            q: '',
+            source_id: String(sourceId),
+            channel_id: '',
+            media_type: '',
+            video_status: videoStatus,
+            audio_status: audioStatus,
+            page: 1
+          };
+          this.tab = 'media';
+          this.loadMedia();
+        },
+
+        async loadMedia() {
+          const params = new URLSearchParams(this.mediaFilter);
+          const res = await fetch(`/api/media?${params.toString()}`);
+          const data = await res.json().catch(() => ({}));
+          if (this.handleGateRedirect(res, data)) return;
+          this.mediaItems = data.items || [];
+          this.mediaTotal = data.total ?? this.mediaItems.length;
+          this.mediaPages = data.pages || 1;
+          if (data.page) this.mediaFilter.page = data.page;
+          this.mediaChannels = data.channels || [];
+          this.mediaSources = data.sources || [];
+          this.plexMachineId = data.plex_machine_id || '';
+        },
+
+        setMediaBusy(fileId, val) {
+          const next = { ...this.busyMedia };
+          if (val) next[fileId] = val;
+          else delete next[fileId];
+          this.busyMedia = next;
+        },
+
+        async refreshMediaMetadata(m) {
+          this.setMediaBusy(m.file_id, 'meta');
+          try {
+            const res = await fetch(`/api/media/${encodeURIComponent(m.file_id)}/refresh-metadata`, { method: 'POST' });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              this.showToast(
+                data.already_queued
+                  ? `Metadata refresh for [${m.file_id}] is already ${data.status} (Job #${data.job_id})`
+                  : `Queued metadata refresh for [${m.file_id}] (Job #${data.job_id})`
+              );
+              this.loadOverview();
+            } else {
+              this.showToast(data.error || 'Failed to queue metadata refresh', true);
+            }
+          } catch (err) {
+            this.showToast('Failed to queue metadata refresh: ' + (err.message || 'Network error'), true);
+          } finally {
+            this.setMediaBusy(m.file_id, null);
+          }
+        },
+
+        async setMediaStatus(fileId, vstat, astat) {
+          this.setMediaBusy(fileId, 'status');
+          try {
+            const res = await fetch(`/api/media/${encodeURIComponent(fileId)}/status`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ video_status: vstat, audio_status: astat })
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              const parts = [];
+              if (vstat) parts.push(`V:${vstat}`);
+              if (astat) parts.push(`A:${astat}`);
+              this.showToast(`Updated ${fileId} → ${parts.join(', ')}`);
+              await this.loadMedia();
+            } else {
+              this.showToast(data.error || 'Failed to update media status', true);
+            }
+          } finally {
+            this.setMediaBusy(fileId, null);
+          }
+        },
+
+        async deleteMedia(m) {
+          if (!confirm(`Delete downloaded files for "${m.title}" [${m.file_id}] from disk?\n\nVideo will be marked 'ignore' (audio 'skipped') to prevent automatic re-downloading.`)) return;
+          this.setMediaBusy(m.file_id, 'delete');
+          try {
+            const res = await fetch(`/api/media/${encodeURIComponent(m.file_id)}/delete`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ target: 'both' })
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              const rm = (data.removed_video_files || 0) + (data.removed_audio_dirs || 0);
+              this.showToast(`Deleted ${m.file_id} (${rm} item${rm === 1 ? '' : 's'} removed from disk)`);
+              await this.loadMedia();
+            } else {
+              alert(data.error || 'Failed to delete media');
+            }
+          } catch (err) {
+            alert('Failed to delete media: ' + (err.message || 'Network error'));
+          } finally {
+            this.setMediaBusy(m.file_id, null);
+          }
+        },
+
+        async redownloadMedia(m) {
+          if (!confirm(`Remove local file(s) and re-download "${m.title}" [${m.file_id}] now?`)) return;
+          this.setMediaBusy(m.file_id, 'redownload');
+          try {
+            const res = await fetch(`/api/media/${encodeURIComponent(m.file_id)}/redownload`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ target: 'auto' })
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              const jobs = (data.job_ids || []).map(id => `#${id}`).join(', ');
+              const suffix = data.paused_for_maintenance ? ' — paused until maintenance ends' : '';
+              this.showToast(`Re-downloading ${m.file_id}${jobs ? ' (Job ' + jobs + ')' : ''}${suffix}`);
+              await this.loadMedia();
+            } else {
+              alert(data.error || 'Failed to queue re-download');
+            }
+          } catch (err) {
+            alert('Failed to queue re-download: ' + (err.message || 'Network error'));
+          } finally {
+            this.setMediaBusy(m.file_id, null);
+          }
+        },
+
+        async queueJob(taskType, targetId = null) {
+          try {
+            const res = await fetch('/api/jobs', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ task_type: taskType, target_id: targetId })
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status} ${res.statusText}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              const suffix = data.paused_for_maintenance ? ' — waiting for maintenance mode to end' : '';
+              this.showToast(`Queued Job #${data.job_id} (${taskType})${suffix}`);
+              this.loadOverview();
+            } else {
+              this.showToast(`Error: ${data.error || 'Failed to queue job'}`, true);
+            }
+          } catch (err) {
+            this.showToast(`Error: ${err.message || 'Network error'}`, true);
+          }
+        },
+
+        async loadJobsList() {
+          const res = await fetch('/api/jobs?limit=50');
+          const data = await res.json().catch(() => ({}));
+          if (this.handleGateRedirect(res, data)) return;
+          this.jobsList = data.jobs || [];
+        },
+
+        async openJobLogs(jobId) {
+          this.activeLogJobId = jobId;
+          this.tab = 'jobs';
+          if (!this.jobsList.some(j => Number(j.job_id) === Number(jobId))) {
+            this.loadJobsList();
+          }
+          await this.loadJobLogs(jobId);
+        },
+
+        async loadJobLogs(jobId) {
+          const res = await fetch(`/api/jobs/${jobId}/logs`);
+          const data = await res.json().catch(() => ({}));
+          if (this.handleGateRedirect(res, data)) return;
+          this.activeJob = data.job || null;
+          this.jobLogs = data.logs || [];
+        },
+
+        async loadHistory() {
+          this.loadingHistory = true;
+          try {
+            const params = new URLSearchParams();
+            if ((this.historyFilter.file_id || '').trim()) params.set('file_id', this.historyFilter.file_id.trim());
+            if (this.historyFilter.field) params.set('field', this.historyFilter.field);
+            params.set('limit', '200');
+            const res = await fetch(`/api/history?${params.toString()}`);
+            const data = await res.json().catch(() => ({}));
+            if (this.handleGateRedirect(res, data)) return;
+            this.historyItems = data.history || [];
+          } finally {
+            this.loadingHistory = false;
+          }
+        },
+
+        // ---------- Settings & Auth methods ----------
+        async loadSettings() {
+          const res = await fetch('/api/settings');
+          const data = await res.json().catch(() => ({}));
+          if (this.handleGateRedirect(res, data)) return;
+
+          const v = data.values || {};
+          const rawWin = v.maintenance_window_hour;
+          const winHour = (rawWin !== null && rawWin !== undefined && String(rawWin).trim() !== '') ? String(rawWin).trim() : '';
+          const rawMaintInt = v.maintenance_interval;
+          const maintInt = (rawMaintInt !== null && rawMaintInt !== undefined && String(rawMaintInt).trim() !== '') ? String(rawMaintInt).trim() : '604800';
+          const rawLogDays = v.log_retention_days;
+          const logDays = (rawLogDays !== null && rawLogDays !== undefined && String(rawLogDays).trim() !== '') ? String(rawLogDays).trim() : '14';
+          const rawJobDays = v.job_retention_days;
+          const jobDays = (rawJobDays !== null && rawJobDays !== undefined && String(rawJobDays).trim() !== '') ? String(rawJobDays).trim() : '90';
+
+          this.settingsForm = {
+            cookie_file: v.cookie_file || '/config/cookie.txt',
+            output_verbosity: String(v.output_verbosity ?? '3'),
+            schedule_interval: String(v.schedule_interval ?? '900'),
+            cron_sleep: String(v.cron_sleep ?? '900'),
+            ytdlp_update_interval: String(v.ytdlp_update_interval ?? '14400'),
+            log_retention_days: logDays,
+            job_retention_days: jobDays,
+            throttle_min: String(v.throttle_min ?? '30'),
+            throttle_max: String(v.throttle_max ?? '120'),
+            default_video_audio_langs: v.default_video_audio_langs || 'original',
+            default_subtitle_languages: v.default_subtitle_languages || 'all',
+            default_subtitle_auto_fallback: ['1', 'true', 'yes'].includes(String(v.default_subtitle_auto_fallback || '0').toLowerCase()),
+            maintenance_mode: ['1', 'true', 'yes'].includes(String(v.maintenance_mode || '0').toLowerCase()),
+            maintenance_interval: maintInt,
+            maintenance_window_hour: winHour,
+            maintenance_verify_fix: ['1', 'true', 'yes'].includes(String(v.maintenance_verify_fix ?? '1').toLowerCase()),
+            maintenance_update_metadata: ['1', 'true', 'yes'].includes(String(v.maintenance_update_metadata ?? '1').toLowerCase()),
+            plex_scheme: v.plex_scheme || 'https',
+            plex_host: v.plex_host || 'plex',
+            plex_port: String(v.plex_port ?? '32400'),
+            plex_token: v.plex_token || '',
+            plex_machine_id: v.plex_machine_id || '',
+            plex_video_library_id: v.plex_video_library_id ? String(v.plex_video_library_id) : '',
+            plex_audio_library_id: v.plex_audio_library_id ? String(v.plex_audio_library_id) : '',
+            discord_webhook_video: v.discord_webhook_video || '',
+            discord_webhook_audio: v.discord_webhook_audio || '',
+            telegram_bot_id: v.telegram_bot_id || '',
+            telegram_channel_video: v.telegram_channel_video || '',
+            telegram_channel_audio: v.telegram_channel_audio || '',
+            telegram_error_enabled: ['1', 'true', 'yes'].includes(String(v.telegram_error_enabled || '0').toLowerCase()),
+            telegram_error_channel: v.telegram_error_channel || '',
+          };
+          this.extraSettings = (data.settings || [])
+            .filter(s => !KNOWN_SETTING_KEYS.has(s.setting_key))
+            .map(s => ({ ...s, setting_value: s.setting_value ?? '' }));
+
+          const ai = data.auth_info || { enabled: false, username: '', has_password: false };
+          this.authInfo = {
+            enabled: Boolean(ai.enabled),
+            username: ai.username || '',
+            has_password: Boolean(ai.has_password),
+          };
+          this.authForm = {
+            enabled: Boolean(ai.enabled),
+            username: ai.username || 'admin',
+            current_password: '',
+            new_password: '',
+            confirm_password: '',
+          };
+          this.authMsg = '';
+          this.cookieInfo = data.cookie_info || null;
+          this.maintenanceInfo = data.maintenance_info || null;
+          this.logStats = data.log_stats || null;
+          this.notifResult = {};
+          this.plexDiscoverMsg = '';
+        },
+
+        async saveAuth() {
+          if (this.savingAuth) return;
+          this.authMsg = '';
+          this.authOk = false;
+
+          const wantEnabled = Boolean(this.authForm.enabled);
+          const uname = (this.authForm.username || '').trim();
+
+          if (wantEnabled) {
+            if (uname.length < 2 || uname.length > 64) {
+              this.authMsg = 'Username must be between 2 and 64 characters.';
+              return;
+            }
+            if (this.authForm.new_password) {
+              if (this.authForm.new_password.length < 8) {
+                this.authMsg = 'New password must be at least 8 characters.';
+                return;
+              }
+              if (this.authForm.new_password !== this.authForm.confirm_password) {
+                this.authMsg = 'New passwords do not match.';
+                return;
+              }
+            } else if (!this.authInfo.has_password) {
+              this.authMsg = 'Please enter a password (at least 8 characters) to enable authentication.';
+              return;
+            }
+          }
+
+          const changingActive = this.authInfo.enabled && this.authInfo.has_password && (
+            !wantEnabled
+            || Boolean(this.authForm.new_password)
+            || (uname && uname !== this.authInfo.username)
+          );
+          if (changingActive && !this.authForm.current_password) {
+            this.authMsg = 'Enter your current password to confirm this change.';
+            return;
+          }
+
+          this.savingAuth = true;
+          try {
+            const res = await fetch('/api/auth/update', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                auth_enabled: wantEnabled,
+                username: uname,
+                current_password: this.authForm.current_password,
+                new_password: this.authForm.new_password,
+                confirm_password: this.authForm.confirm_password,
+              }),
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              if (data.auth_info) {
+                this.authInfo = {
+                  enabled: Boolean(data.auth_info.enabled),
+                  username: data.auth_info.username || '',
+                  has_password: Boolean(data.auth_info.has_password),
+                };
+                this.overview = {
+                  ...this.overview,
+                  auth_enabled: this.authInfo.enabled,
+                  auth_username: this.authInfo.enabled ? this.authInfo.username : null,
+                };
+              }
+              this.authForm.current_password = '';
+              this.authForm.new_password = '';
+              this.authForm.confirm_password = '';
+              this.authOk = true;
+              this.authMsg = data.message || 'Authentication settings updated.';
+              this.showToast(this.authMsg);
+            } else {
+              this.authOk = false;
+              this.authMsg = data.error || 'Failed to update authentication settings.';
+              this.showToast(this.authMsg, true);
+            }
+          } catch (err) {
+            this.authOk = false;
+            this.authMsg = 'Network error: ' + (err.message || 'Could not reach backend');
+            this.showToast(this.authMsg, true);
+          } finally {
+            this.savingAuth = false;
+          }
+        },
+
+        async saveSettings() {
+          if (this.savingSettings) return;
+          if (Number(this.settingsForm.throttle_min || 0) > Number(this.settingsForm.throttle_max || 0)) {
+            this.showToast('Min throttle cannot be greater than Max throttle.', true);
+            return;
+          }
+          this.savingSettings = true;
+          try {
+            const payload = {
+              ...this.settingsForm,
+              default_subtitle_auto_fallback: this.settingsForm.default_subtitle_auto_fallback ? '1' : '0',
+              maintenance_mode: this.settingsForm.maintenance_mode ? '1' : '0',
+              maintenance_verify_fix: this.settingsForm.maintenance_verify_fix ? '1' : '0',
+              maintenance_update_metadata: this.settingsForm.maintenance_update_metadata ? '1' : '0',
+              telegram_error_enabled: this.settingsForm.telegram_error_enabled ? '1' : '0',
+            };
+            for (const s of this.extraSettings) {
+              payload[s.setting_key] = s.setting_value;
+            }
+            const res = await fetch('/api/settings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              if (data.cookie_info) {
+                this.cookieInfo = data.cookie_info;
+                this.overview = {
+                  ...this.overview,
+                  cookie_status: data.cookie_info.status,
+                  cookie_days_left: data.cookie_info.days_left,
+                  cookie_expires_at: data.cookie_info.earliest_expiry_at,
+                };
+              }
+              if (data.maintenance_info) {
+                this.maintenanceInfo = data.maintenance_info;
+                this.overview = {
+                  ...this.overview,
+                  maintenance_mode: data.maintenance_info.maintenance_mode,
+                  maintenance_auto_lock: data.maintenance_info.maintenance_auto_lock,
+                  maintenance_running: data.maintenance_info.maintenance_running,
+                  maintenance_pending: data.maintenance_info.maintenance_pending,
+                  maintenance_last_run_at: data.maintenance_info.maintenance_last_run_at,
+                };
+              }
+              if (data.log_stats) {
+                this.logStats = data.log_stats;
+              }
+              this.loadOverview();
+              this.showToast('Global settings saved!');
+            } else {
+              this.showToast(data.error || 'Failed to save settings', true);
+            }
+          } catch (err) {
+            this.showToast('Failed to save settings: ' + (err.message || 'Network error'), true);
+          } finally {
+            this.savingSettings = false;
+          }
+        },
+
+        async verifyCookie() {
+          if (this.checkingCookie) return;
+          this.checkingCookie = true;
+          try {
+            const res = await fetch('/api/cookie/check', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ cookie_file: this.settingsForm.cookie_file })
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok && data.cookie_info) {
+              this.cookieInfo = data.cookie_info;
+              if (data.matches_saved) {
+                this.overview = {
+                  ...this.overview,
+                  cookie_status: data.cookie_info.status,
+                  cookie_days_left: data.cookie_info.days_left,
+                  cookie_expires_at: data.cookie_info.earliest_expiry_at,
+                };
+              }
+              this.showToast(
+                `Cookie check: ${data.cookie_info.status}`,
+                data.cookie_info.status !== 'valid'
+              );
+            } else {
+              this.showToast(data.error || 'Cookie verification failed', true);
+            }
+          } catch (err) {
+            this.showToast('Cookie check failed: ' + (err.message || 'Network error'), true);
+          } finally {
+            this.checkingCookie = false;
+          }
+        },
+
+        hasPlexLibrary(id) {
+          return this.plexLibraries.some(l => String(l.key) === String(id));
+        },
+
+        sortedPlexLibraries(preferredType) {
+          return [...this.plexLibraries].sort((a, b) => {
+            const ap = a.type === preferredType ? 0 : 1;
+            const bp = b.type === preferredType ? 0 : 1;
+            if (ap !== bp) return ap - bp;
+            return a.title.localeCompare(b.title);
+          });
+        },
+
+        async discoverPlex() {
+          if (this.discoveringPlex) return;
+          this.discoveringPlex = true;
+          this.plexDiscoverMsg = '';
+          try {
+            const res = await fetch('/api/plex/discover', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                plex_scheme: this.settingsForm.plex_scheme,
+                plex_host: this.settingsForm.plex_host,
+                plex_port: this.settingsForm.plex_port,
+                plex_token: this.settingsForm.plex_token,
+              })
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            if (res.ok && data.ok) {
+              this.plexLibraries = data.libraries || [];
+              if (data.machine_id) this.settingsForm.plex_machine_id = data.machine_id;
+              if (!this.settingsForm.plex_video_library_id) {
+                const shows = this.plexLibraries.filter(l => l.type === 'show');
+                if (shows.length === 1) this.settingsForm.plex_video_library_id = String(shows[0].key);
+              }
+              if (!this.settingsForm.plex_audio_library_id) {
+                const music = this.plexLibraries.filter(l => l.type === 'artist');
+                if (music.length === 1) this.settingsForm.plex_audio_library_id = String(music[0].key);
+              }
+              this.plexDiscoverOk = true;
+              const name = data.server_name || this.settingsForm.plex_host;
+              const ver = data.version ? ` (v${data.version})` : '';
+              this.plexDiscoverMsg = `Connected to "${name}"${ver} — fetched ${this.plexLibraries.length} library section(s). Click Save Settings to keep changes.`;
+              this.showToast(`Connected to Plex: ${name}`);
+            } else {
+              this.plexDiscoverOk = false;
+              this.plexDiscoverMsg = data.error || 'Failed to connect to Plex.';
+              this.showToast(this.plexDiscoverMsg, true);
+            }
+          } catch (err) {
+            this.plexDiscoverOk = false;
+            this.plexDiscoverMsg = 'Network error: ' + (err.message || 'Could not reach backend');
+            this.showToast(this.plexDiscoverMsg, true);
+          } finally {
+            this.discoveringPlex = false;
+          }
+        },
+
+        async testNotification(provider, channel) {
+          const key = `${provider}_${channel}`;
+          if (this.testingNotif[key]) return;
+          this.testingNotif = { ...this.testingNotif, [key]: true };
+          const nextRes = { ...this.notifResult };
+          delete nextRes[key];
+          this.notifResult = nextRes;
+
+          const body = { provider, channel };
+          if (provider === 'discord') {
+            body.webhook = channel === 'audio' ? this.settingsForm.discord_webhook_audio : this.settingsForm.discord_webhook_video;
+          } else {
+            body.bot_id = this.settingsForm.telegram_bot_id;
+            body.chat_id = channel === 'audio'
+              ? this.settingsForm.telegram_channel_audio
+              : (channel === 'error' ? this.settingsForm.telegram_error_channel : this.settingsForm.telegram_channel_video);
+          }
+
+          try {
+            const res = await fetch('/api/notifications/test', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            });
+            const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+            if (this.handleGateRedirect(res, data)) return;
+            const ok = Boolean(res.ok && data.ok);
+            const text = ok ? (data.message || 'Test notification sent!') : (data.error || 'Test failed');
+            this.notifResult = { ...this.notifResult, [key]: { ok, text } };
+            this.showToast(text, !ok);
+          } catch (err) {
+            const text = 'Network error: ' + (err.message || 'Could not reach backend');
+            this.notifResult = { ...this.notifResult, [key]: { ok: false, text } };
+            this.showToast(text, true);
+          } finally {
+            const nextBusy = { ...this.testingNotif };
+            delete nextBusy[key];
+            this.testingNotif = nextBusy;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>
